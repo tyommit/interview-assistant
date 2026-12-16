@@ -83,18 +83,19 @@ internal sealed class NativeAudio : IDisposable
         return new AudioFailure(5);
     }
 
-    internal void WaitReady(CancellationToken token, Func<bool> stillWanted = null)
+    internal bool WaitReady(CancellationToken token, Func<bool> stillWanted = null)
     {
         var watch = Stopwatch.StartNew();
         while (!ready.IsCompleted)
         {
             token.ThrowIfCancellationRequested();
-            if (stillWanted != null && !stillWanted()) return;
+            if (stillWanted != null && !stillWanted()) return false;
             if (watch.Elapsed.TotalSeconds >= 45) throw new AudioFailure(3);
             token.WaitHandle.WaitOne(12);
         }
         token.ThrowIfCancellationRequested();
         if (!ready.GetAwaiter().GetResult()) throw Ended();
+        return true;
     }
 
     // Poll without blocking a release event. A pipe can split a 16-bit sample.
@@ -153,7 +154,12 @@ internal sealed class NativeAudio : IDisposable
     }
 }
 
-internal sealed class Microphone : IMicInput
+internal interface IReadyMicInput : IMicInput
+{
+    bool WaitReady(CancellationToken token, Func<bool> wanted);
+}
+
+internal sealed class Microphone : IReadyMicInput
 {
     readonly NativeAudio source;
     internal Microphone(CancellationToken token)
@@ -161,7 +167,7 @@ internal sealed class Microphone : IMicInput
         token.ThrowIfCancellationRequested();
         source = new NativeAudio("mic");
     }
-    internal void WaitReady(CancellationToken token, Func<bool> wanted) => source.WaitReady(token, wanted);
+    public bool WaitReady(CancellationToken token, Func<bool> wanted) => source.WaitReady(token, wanted);
     public void Read(Action<byte[]> receive, CancellationToken token)
     {
         if (source.Next(token) is { } block) receive(block);

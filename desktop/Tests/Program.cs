@@ -140,6 +140,7 @@ static class Tests
         {
             CoreTests.Run();
             AppBuilder.Configure<DesktopApp>().WithInterFont().UseHeadless(new AvaloniaHeadlessPlatformOptions()).SetupWithoutStarting();
+            ControllerAuditTests.Run();
             CheckWindow(false);
             CheckWindow(true);
             return 0;

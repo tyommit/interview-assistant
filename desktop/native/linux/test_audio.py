@@ -114,7 +114,7 @@ class TestAudio(unittest.TestCase):
                 audio.connect(zoom(), "ia-test", "zoom", proc)
             self.assertEqual(run.call_count, 2)
 
-    def test_relay_issues_one_ready_after_verification_before_pcm(self):
+    def relay_fixture(self, ready, read, events, queued=(), error_data=None):
         recorder = node(20, "Stream/Input/Audio", **{"node.name": "ia-test"})
         link = {"id": 30, "type": "PipeWire:Interface:Link",
                 "info": {"input-node-id": 20, "input-port-id": 21, "output-node-id": 10,
@@ -123,15 +123,90 @@ class TestAudio(unittest.TestCase):
         watcher, proc, poll = Mock(), Mock(), Mock()
         watcher.stdout.fileno.return_value = 8
         proc.stdout.fileno.return_value = 9
-        events = []
-        poll.poll.side_effect = [[(8, 1)], [(8, 1)], [(9, 1)], [(1, 8)]]
+        watcher.stderr.fileno.return_value = 10
+        proc.stderr.fileno.return_value = 11
+        watcher.stderr.read.side_effect = proc.stderr.read.side_effect = AssertionError("unbounded read")
+        registered = set()
+        batches = iter([[(8, 1)], *ready])
+        poll.register.side_effect = lambda fd, mask: registered.add(fd)
+        poll.unregister.side_effect = registered.remove
+        poll.poll.side_effect = lambda timeout: [e for e in next(batches) if e[0] in registered]
+        backlog = list(queued)
+        diagnostics = dict(error_data or {})
+
+        def readable(inputs, outputs, errors, timeout):
+            self.assertEqual(timeout, 0)
+            available = [fd for fd in inputs if diagnostics.get(fd) or (fd == 9 and backlog)]
+            return available, [], []
+
+        def receive(fd, size):
+            if fd == 9 and backlog:
+                return backlog.pop(0)
+            if fd in diagnostics:
+                self.assertTrue(diagnostics[fd], "read would block on empty stderr")
+                part, diagnostics[fd] = diagnostics[fd][:size], diagnostics[fd][size:]
+                return part
+            return graph if fd == 8 and not events else read(fd, size)
         with patch.object(audio, "child", return_value=nullcontext(watcher)), \
-                patch.object(audio, "select", Mock(poll=lambda: poll, POLLIN=1)), \
-                patch.object(audio.os, "read", side_effect=[graph, graph, b"\x01\x00"]), \
+                patch.object(audio, "select", Mock(poll=lambda: poll, POLLIN=1, select=readable)), \
+                patch.object(audio.os, "read", side_effect=receive), \
                 patch.object(audio.os, "write", side_effect=lambda fd, data: events.append((fd, data))), \
                 patch.object(audio, "write", side_effect=lambda data: events.append((1, data))):
             audio.relay(proc, zoom(), recorder, {(11, 21)}, "zoom")
-            self.assertEqual(events, [(2, b"IA_READY\n"), (1, b"\x01\x00")])
+
+    def test_relay_issues_one_ready_after_verification_before_pcm(self):
+        events = []
+        self.relay_fixture([[(8, 1)], [(9, 1)], [(1, 8)]],
+                           lambda fd, size: b"[]" if fd == 8 else b"\x01\x00", events)
+        self.assertEqual(events, [(2, b"IA_READY\n"), (1, b"\x01\x00")])
+
+    def test_relay_discards_pcm_queued_before_first_verified_graph(self):
+        events = []
+        self.relay_fixture([[(9, 1)], [(1, 8)]], lambda fd, size: b"\x05\x00", events,
+                           queued=[b"\x01\x00", b"\x02\x00"])
+        self.assertEqual(events, [(2, b"IA_READY\n"), (1, b"\x05\x00")])
+
+    def test_relay_never_signals_ready_after_recorder_closed_during_startup(self):
+        events = []
+        with self.assertRaises(SystemExit) as error:
+            self.relay_fixture([[(9, 16)]], lambda fd, size: b"", events, queued=[b""])
+        self.assertEqual(error.exception.code, 2)
+        self.assertEqual(events, [])
+
+    def test_relay_rejects_partial_sample_at_startup_boundary(self):
+        events = []
+        with self.assertRaises(SystemExit) as error:
+            self.relay_fixture([[(9, 1)], [(1, 8)]], lambda fd, size: b"\x05", events, queued=[b"\x01"])
+        self.assertEqual(error.exception.code, 5)
+        self.assertEqual(events, [])
+
+    def test_relay_rechecks_graph_after_monitor_diagnostics_before_audio(self):
+        events = []
+        chunks = {10: b"warning", 8: b'[{"id":10,"info":null}]', 9: b"\x01\x00"}
+        with self.assertRaises(SystemExit) as error:
+            self.relay_fixture([[(10, 1), (9, 1)], [(8, 1), (9, 1)]],
+                               lambda fd, size: chunks[fd], events)
+        self.assertEqual(error.exception.code, 2)
+        self.assertEqual(events, [(2, b"IA_READY\n")])
+
+    def test_relay_reports_denial_without_waiting_for_stderr_eof(self):
+        for diagnostic, output in ((10, 8), (11, 9)):
+            with self.subTest(fd=diagnostic):
+                with self.assertRaises(SystemExit) as error:
+                    self.relay_fixture([[(diagnostic, 1)], [(output, 16)]],
+                                       lambda fd, size: b"permission denied" if fd == diagnostic else b"", [])
+                self.assertEqual(error.exception.code, 3)
+
+    def test_relay_reads_pending_denial_when_stdout_closes(self):
+        for diagnostic, output, startup in ((10, 8, False), (11, 9, False), (11, 9, True)):
+            with self.subTest(fd=diagnostic, startup=startup):
+                events = []
+                with self.assertRaises(SystemExit) as error:
+                    self.relay_fixture([[(diagnostic, 1), (output, 16)]], lambda fd, size: b"", events,
+                                       queued=[b""] if startup else [],
+                                       error_data={diagnostic: b"x" * 4096 + b"permission denied"})
+                self.assertEqual(error.exception.code, 3)
+                self.assertEqual(events, [] if startup else [(2, b"IA_READY\n")])
 
     def test_resample_stdout_wav_in_memory(self):
         raw = audio.pcm(wav_bytes())

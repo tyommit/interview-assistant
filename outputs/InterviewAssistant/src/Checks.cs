@@ -348,7 +348,8 @@ class Checks{
    turns.Finish(false,"Question "+i,"Answer");
   }
   Check(!ids.Contains("0")&&!ids.Contains("7951")&&ids.Contains("7952")&&!ids.Add("9999"),"10k IDs age out while recent duplicates are suppressed");
-  Check(!turns.Known("9871")&&turns.Known("9872")&&!turns.HasPending&&turns.Recent.Count==3,"10k turns leave no pending items and retain only recent IDs and three pairs");
+  Check(!turns.Known("7951")&&turns.Known("7952")&&turns.Known("9871")&&!turns.HasPending&&turns.Recent.Count==3,
+   "10k turns retain exactly 2048 audio IDs, no pending items and three pairs");
   bool bounded=false;
   try{for(int i=0;i<100;i++)turns.MarkAdded("orphan"+i);}
   catch(IOException){bounded=true;}

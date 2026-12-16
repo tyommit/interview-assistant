@@ -227,6 +227,20 @@ class Updates:
             yield items
 
 
+def stream_failure(fd, tail, default=ERROR):
+    # stdout EOF can coincide with more than one pending stderr block.
+    # Read up to 64 KiB more without waiting for the child to close stderr.
+    messages = [tail]
+    for _ in range(16):
+        if not select.select([fd], [], [], 0)[0]:
+            break
+        chunk = os.read(fd, 4096)
+        if not chunk:
+            break
+        messages.append(chunk)
+    failure(b"".join(messages), default)
+
+
 def relay(proc, target, recorder, expected, mode):
     # pw-dump --monitor emits an initial JSON array, then arrays of changes.
     # Drain graph changes before audio, including removal during silence.
@@ -238,6 +252,12 @@ def relay(proc, target, recorder, expected, mode):
         poll = select.poll()
         poll.register(1, 0)  # POLLERR even when no audio is available
         poll.register(monitor, select.POLLIN)
+        watch_error = watcher.stderr.fileno()
+        sound_error = proc.stderr.fileno()
+        sound_exit = NO_ZOOM if mode == "zoom" else ERROR
+        diagnostics = {watch_error: b"", sound_error: b""}
+        for fd in diagnostics:
+            poll.register(fd, select.POLLIN)
         deadline = time.monotonic() + 4
         announced = False
         while os.getppid() == PARENT:
@@ -246,10 +266,19 @@ def relay(proc, target, recorder, expected, mode):
                 return
             if (not graph or updates.pending) and time.monotonic() > deadline:
                 raise SystemExit(ERROR)
+            # A full stderr pipe can block pw-dump from reporting a changed
+            # source. Drain both children and retain only a bounded error tail.
+            for fd in diagnostics:
+                if fd in ready:
+                    message = os.read(fd, 4096)
+                    if message:
+                        diagnostics[fd] = (diagnostics[fd] + message)[-8192:]
+                    else:
+                        poll.unregister(fd)
             if monitor in ready:
                 chunk = os.read(monitor, 65536)
                 if not chunk:
-                    failure(watcher.stderr.read())
+                    stream_failure(watch_error, diagnostics[watch_error])
                 if graph and not updates.pending:
                     deadline = time.monotonic() + 4
                 for items in updates.feed(chunk):
@@ -260,14 +289,27 @@ def relay(proc, target, recorder, expected, mode):
                             graph.pop(item["id"], None)
                     verify(graph.values(), target, recorder, expected, mode)
                 if graph and not updates.pending and not announced:
+                    # Drop only bytes already readable in the pipe at startup.
+                    # This cannot flush any internal buffers in pw-cat.
+                    discarded = 0
+                    while select.select([sound], [], [], 0)[0]:
+                        if time.monotonic() > deadline:
+                            raise SystemExit(ERROR)
+                        block = os.read(sound, 65536)
+                        if not block:
+                            stream_failure(sound_error, diagnostics[sound_error], sound_exit)
+                        discarded += len(block)
+                    if discarded % 2:
+                        raise SystemExit(ERROR)
                     os.write(2, b"IA_READY\n")
                     announced = True
                     poll.register(sound, select.POLLIN)
                 continue
-            if sound in ready and not updates.pending:
+            # Recheck the graph after unblocking the monitor.
+            if sound in ready and watch_error not in ready and not updates.pending:
                 block = os.read(sound, 4096)
                 if not block:
-                    failure(proc.stderr.read(), NO_ZOOM if mode == "zoom" else ERROR)
+                    stream_failure(sound_error, diagnostics[sound_error], sound_exit)
                 write(block)
 
 

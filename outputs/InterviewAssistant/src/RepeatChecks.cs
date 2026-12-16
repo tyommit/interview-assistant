@@ -313,6 +313,66 @@ internal static class RepeatChecks {
   });
   s.Run();
  }
+ static void DelayedFallback(){
+  const string answer="TECH\nIndex\nFaster lookup.";
+  foreach(int peak in new[]{13,250,2000}){
+   var click=Fallback();
+   click.Added();click.Reply(null,answer);
+   click.Inspect(()=>{click.Now+=3000;click.Blocks(1,peak,true);});
+   click.Speech("late");click.Reply("late","SKIP");click.Run();
+   Check(click.Window==0,"a single click cannot rearm a delayed Auto window, peak="+peak);
+  }
+  foreach(bool shortLoud in new[]{false,true}){
+   var different=Fallback();
+   different.Added();different.Reply(null,answer);
+   different.Inspect(()=>{
+    different.Now+=3000;
+    if(shortLoud){different.Blocks(4,1800);different.Blocks(3);}
+    else different.Blocks(10,250);
+   });
+   different.Speech("new");different.Reply("new","SKIP");different.Run();
+   Check(different.Window!=0,"later actual signal can open a new server turn, short="+shortLoud);
+  }
+  foreach(int gap in new[]{1800,1801,3000,16000})
+  foreach(string result in new[]{"SKIP",answer}){
+   var s=Fallback();
+   s.Added();s.Reply(null,answer);
+   // Fallback has advanced 1080 ms past the end of the local window detector.
+   s.Inspect(()=>s.Now+=gap-1080);
+   s.Speech("late");s.Reply("late",result);
+   s.Inspect(()=>Check(s.Window==0&&s.Answers.Count==1&&s.Repeats.Length==1&&s.Requests.Length==2,
+    "no new Zoom sound cannot reopen Auto or duplicate a final, delay="+gap+" verdict="+(result=="SKIP"?"skip":"answer")));
+   s.Inspect(()=>{s.Blocks(8,1800);s.Blocks(10);});
+   s.Speech("new");s.Reply("new","SKIP");s.Run();
+   Check(s.Window>0,"a fresh sound can still open Auto after late VAD delay="+gap);
+  }
+ }
+ static void ReplayInLongSession(){
+  var s=new Wire();
+  for(int i=0;i<135;i++){s.Commit("q"+i);s.Reply("q"+i,"SKIP");}
+  s.Commit("q0");
+  s.Commit("fresh");s.Reply("fresh","TECH\nTest\nAnswer.");s.Run();
+  Check(s.Requests.Length==136&&s.Refs(135)=="fresh"&&s.Answers.Count==1,
+   "an older repeated commit cannot generate another answer or block a fresh question");
+ }
+ static void StaleAtWrite(){
+  foreach(bool newSpeech in new[]{false,true}){
+   var s=new Wire();
+   s.Speech("A");s.Reply("A","SKIP");
+   s.Step(async ()=>{
+    if(!await s.Repeat(s.Window))throw new Exception("auto upload rejected");
+    // The capture worker or clock may advance between selection and writing.
+    s.Api.Outcome=msg=>{
+     s.Api.Outcome=delegate{};
+     if(newSpeech)s.Blocks(6,1800);else s.Now+=15001;
+    };
+   });
+   s.Added();
+   s.Speech("B");s.Reply("B","TECH\nNext\nAnother topic.");s.Run();
+   Check(s.Requests.Length==2&&s.Refs(1)=="B"&&s.Removed=="A,"+s.Mic+",B"&&s.Answers.Count==1,
+    "discard stale Auto at write without blocking Zoom, new speech="+newSpeech);
+  }
+ }
  static void LateTech(){
   foreach(string order in new[]{"before","skipped","after"}){
   var s=new Wire();
@@ -439,6 +499,25 @@ internal static class RepeatChecks {
   Check(rows.Length==3&&rows[0].Count==2&&rows[2].Count==2&&rows[1].Count==3&&
    rows[1].ContainsKey("repeatSource")&&(bool)rows[1]["repeatSource"]&&s.Refs(1)==s.Mic&&
    !s.Input(1).Contains("restored-"),"only the last restored answer is marked without local keys");
+ }
+ static void InterruptedFragment(){
+  // A held F3 belongs to A. It must neither consume B nor extend its lifetime.
+  foreach(string result in new[]{"CONTINUE","~"})
+  foreach(int delay in new[]{600,1501,8001}){
+   var s=new Wire();
+   Func<byte[],long,CancellationToken,Task<bool>> release=null;
+   s.Speech("A");s.Reply("A","TECH\nIndex\nFaster lookup.");
+   s.Inspect(()=>release=s.Api.ManualSender());
+   s.Start("B");s.Inspect(()=>s.Now+=1100);s.Stop("B");s.Commit("B");s.Reply("B",result);
+   s.Step(async ()=>{if(!await release(s.Pcm,0,CancellationToken.None))throw new Exception("held F3 rejected");});
+   s.Added();s.Reply(null,"SKIP");
+   s.Inspect(()=>s.Now+=delay);
+   s.Speech("suffix");s.Reply("suffix","TECH\nCache\nStored data.");s.Run();
+   bool keep=delay<=(result=="~"?1500:8000);
+   Check(s.Requests.Length==4&&s.Refs(2)==s.Mic&&s.Refs(3)==(keep?"B,suffix":"suffix")&&
+    s.Removed=="A,"+s.Mic+",B,suffix"&&s.Answers.Count==2,
+    "F3 for A preserves B only inside its original window "+result+" delay="+delay+" refs="+s.Refs(3));
+  }
  }
  static void FragmentPriority(){
   foreach(string result in new[]{"CONTINUE","~"}){
@@ -755,10 +834,10 @@ internal static class RepeatChecks {
  internal static void Run(){
   EnglishPrompts();
   ZoomHum();HoldAcrossTopics();Manual();Timeout();Bounds();Pending();Stale();Cancel();LateAck();
-  Local();DelayedVad();LateTech();
+  Local();DelayedVad();LateTech();DelayedFallback();StaleAtWrite();ReplayInLongSession();
   CommitCancellation();Settings();StandardSession();AudioPackets();FollowUpHistory();Prompts();AnswerModes();
   HistoryAnchor();NaturalReplies();AfterReading();BeforeAck();ConsecutiveMic();FragmentPriority();ResumeOrigin();
   DuringSpeech();Duplicate();Queued();
-  Previous();Overlap();MicState();Earlier();ManualBeforeCommit();
+  Previous();Overlap();MicState();Earlier();ManualBeforeCommit();InterruptedFragment();
  }
 }

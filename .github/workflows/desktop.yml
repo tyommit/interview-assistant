@@ -5,11 +5,6 @@ on:
     branches: [main]
   pull_request:
   workflow_dispatch:
-    inputs:
-      cross_build_arm64:
-        description: Also build an Apple Silicon bundle on Intel while native tests run
-        type: boolean
-        default: false
 
 permissions:
   contents: read
@@ -23,8 +18,7 @@ jobs:
         include:
           - { runner: ubuntu-24.04, rid: linux-x64 }
           - { runner: ubuntu-24.04-arm, rid: linux-arm64 }
-          - { runner: macos-latest, rid: osx-arm64, swift: arm64 }
-          - { runner: macos-26-intel, rid: osx-x64, swift: x86_64 }
+          - { runner: macos-26-intel, rid: osx-x64 }
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 20
     steps:
@@ -41,12 +35,6 @@ jobs:
           python3 -I -B desktop/native/linux/test_audio.py
           python3 -I -B desktop/native/linux/smoke_pipewire.py
 
-      - name: Build and test ScreenCaptureKit helper without recording
-        if: runner.os == 'macOS'
-        run: |
-          bash desktop/native/macos/build.sh "$RUNNER_TEMP/ia-audio" "${{ matrix.swift }}"
-          "$RUNNER_TEMP/ia-audio" self-test
-
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           dotnet-version: '10.0.x'
@@ -54,82 +42,54 @@ jobs:
       - name: Test shared logic and both desktop languages offline
         run: dotnet run --project desktop/Tests/DesktopTests.csproj --configuration Release
 
-      - name: Publish self-contained application
-        run: |
-          dotnet publish desktop/App/InterviewAssistant.csproj -c Release -r "${{ matrix.rid }}" \
-            --self-contained true -p:DebugType=None -p:DebugSymbols=false -o "$RUNNER_TEMP/InterviewAssistant"
-
-      - name: Package and verify native archive
-        shell: bash
+      - name: Package Linux and start both languages from the extracted archive
+        if: runner.os == 'Linux'
         env:
           RID: ${{ matrix.rid }}
         run: |
           set -euo pipefail
-          dist="$PWD/desktop/dist"
-          stem="InterviewAssistant-1.5.0-preview-$RID"
-          publish="$RUNNER_TEMP/InterviewAssistant"
+          dist="$PWD/desktop/dist/$RID"
+          archive="InterviewAssistant-1.5.0-preview-$RID.tar.gz"
           unpack="$RUNNER_TEMP/unpacked"
           mkdir -p "$dist" "$unpack"
-          if [[ "$RUNNER_OS" == Linux ]]; then
-            archive="$stem.tar.gz"
-            chmod 755 "$publish/InterviewAssistant"
-            tar -C "$RUNNER_TEMP" -czf "$dist/$archive" InterviewAssistant
-            tar -C "$unpack" -xzf "$dist/$archive"
-            test -x "$unpack/InterviewAssistant/InterviewAssistant"
-            test -f "$unpack/InterviewAssistant/ia-audio.py"
-            timeout 45s xvfb-run -a "$unpack/InterviewAssistant/InterviewAssistant" --en --smoke-test
-            timeout 45s xvfb-run -a "$unpack/InterviewAssistant/InterviewAssistant" --ru --smoke-test
-          else
-            archive="$stem.zip"
-            app="$RUNNER_TEMP/Interview Assistant.app"
-            bash desktop/native/macos/bundle.sh "$publish" "$RUNNER_TEMP/ia-audio" "$app"
-            ditto -c -k --sequesterRsrc --keepParent "$app" "$dist/$archive"
-            ditto -x -k "$dist/$archive" "$unpack"
-            codesign --verify --deep --strict "$unpack/Interview Assistant.app"
-            "$unpack/Interview Assistant.app/Contents/MacOS/ia-audio" self-test
-            "$unpack/Interview Assistant.app/Contents/MacOS/InterviewAssistant" --en --smoke-test
-            "$unpack/Interview Assistant.app/Contents/MacOS/InterviewAssistant" --ru --smoke-test
-          fi
+          dotnet publish desktop/App/InterviewAssistant.csproj -c Release -r "$RID" \
+            --self-contained true -p:DebugType=None -p:DebugSymbols=false -o "$RUNNER_TEMP/InterviewAssistant"
+          chmod 755 "$RUNNER_TEMP/InterviewAssistant/InterviewAssistant"
+          tar -C "$RUNNER_TEMP" -czf "$dist/$archive" InterviewAssistant
+          tar -C "$unpack" -xzf "$dist/$archive"
+          test -x "$unpack/InterviewAssistant/InterviewAssistant"
+          test -f "$unpack/InterviewAssistant/ia-audio.py"
+          timeout 45s xvfb-run -a "$unpack/InterviewAssistant/InterviewAssistant" --en --smoke-test
+          timeout 45s xvfb-run -a "$unpack/InterviewAssistant/InterviewAssistant" --ru --smoke-test
           cd "$dist"
           shasum -a 256 "$archive" > "$archive.sha256"
           shasum -a 256 -c "$archive.sha256"
+
+      - name: Package and start both languages on Intel
+        if: runner.os == 'macOS'
+        run: bash desktop/native/macos/package.sh osx-x64 native
 
       - name: Save preview for manual download
         if: github.event_name == 'workflow_dispatch'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: InterviewAssistant-${{ matrix.rid }}
-          path: desktop/dist/*
+          path: desktop/dist/${{ matrix.rid }}/*
           retention-days: 1
           compression-level: 0
           if-no-files-found: error
 
-      # Cross-compilation checks the architecture and signature only. The native
-      # job still runs the ARM64 app, its desktop tests and the helper self-test.
-      - name: Cross-build and verify the Apple Silicon bundle on Intel
-        if: matrix.rid == 'osx-x64' && inputs.cross_build_arm64
-        run: |
-          set -euo pipefail
-          mkdir -p "$RUNNER_TEMP/cross/check"
-          out="$RUNNER_TEMP/cross"
-          name=InterviewAssistant-1.5.0-preview-osx-arm64.zip
-          dotnet publish desktop/App/InterviewAssistant.csproj -c Release -r osx-arm64 \
-            --self-contained true -p:DebugType=None -p:DebugSymbols=false -o "$out/publish"
-          bash desktop/native/macos/build.sh "$out/ia-audio" arm64
-          bash desktop/native/macos/bundle.sh "$out/publish" "$out/ia-audio" "$out/Interview Assistant.app"
-          cd "$out"
-          ditto -c -k --sequesterRsrc --keepParent "Interview Assistant.app" "$name"
-          ditto -x -k "$name" check
-          codesign --verify --deep --strict "check/Interview Assistant.app"
-          lipo "check/Interview Assistant.app/Contents/MacOS/InterviewAssistant" -verify_arch arm64
-          shasum -a 256 "$name" > "$name.sha256"
+      # Native ARM tests always run independently in apple-silicon.yml.
+      - name: Cross-build Apple Silicon and check architecture and signature on Intel
+        if: runner.os == 'macOS'
+        run: bash desktop/native/macos/package.sh osx-arm64 cross
 
       - name: Save cross-built Apple Silicon archive
-        if: matrix.rid == 'osx-x64' && inputs.cross_build_arm64
+        if: runner.os == 'macOS' && github.event_name == 'workflow_dispatch'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: InterviewAssistant-osx-arm64-cross
-          path: ${{ runner.temp }}/cross/*.zip*
+          path: desktop/dist/osx-arm64/*
           retention-days: 1
           compression-level: 0
           if-no-files-found: error

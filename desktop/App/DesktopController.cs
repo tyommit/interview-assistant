@@ -7,7 +7,8 @@ namespace Interview;
 internal enum RunState { Idle, Running, Pausing, Paused, Stopping }
 
 internal sealed record DesktopSnapshot(RunState State, bool Test, bool Ready, string Question, string Answer,
-    string Status, string Outcome, string VoiceStatus, bool Recording, double Level, TimeSpan Elapsed, int Answers);
+    string Status, string Outcome, string VoiceStatus, bool Recording, double Level, TimeSpan Elapsed, int Answers,
+    bool TestPassed = false);
 
 // Only the UI thread changes the current meeting. Each connection has its own
 // cancellation boundary. Outdated callbacks must never update a later session.
@@ -84,6 +85,10 @@ internal sealed class DesktopController
         lastInput = Environment.TickCount;
         held = true;
         listener.Press(() => held);
+        // Press retires the previous feedback revision. A tap released before
+        // the next worker poll will produce no feedback of its own.
+        if (Snapshot.Recording || Snapshot.VoiceStatus.Length > 0)
+            Publish(Snapshot with { Recording = false, VoiceStatus = "" });
     }
 
     internal void ReleaseRepeat()
@@ -140,7 +145,7 @@ internal sealed class DesktopController
         lastQ = lastA = "";
         history.Clear();
         clock.Reset();
-        Snapshot = Snapshot with { Test = test, Answers = 0, Question = "", Answer = "" };
+        Snapshot = Snapshot with { Test = test, TestPassed = false, Answers = 0, Question = "", Answer = "" };
         Begin();
     }
 
@@ -311,10 +316,11 @@ internal sealed class DesktopController
             }), TaskScheduler.Default);
             return;
         }
-        Finish(retry, error == null ? "" : Explain(error));
+        Finish(retry, error == null ? "" : Explain(error),
+               testPassed: error == null && Snapshot.Test && Snapshot.Answers > 0);
     }
 
-    void Finish(bool pause, string outcome)
+    void Finish(bool pause, string outcome, bool testPassed = false)
     {
         clock.Stop();
         lifetime?.Dispose();
@@ -326,8 +332,9 @@ internal sealed class DesktopController
             key = null;
         }
         var status = pause ? L("Пауза", "Paused") : outcome.Length != 0 ? L("Ошибка", "Error") :
-            Snapshot.Test && Snapshot.Answers > 0 ? L("Тест пройден", "Test passed") : L("Остановлено", "Stopped");
-        Publish(Snapshot with { State = pause ? RunState.Paused : RunState.Idle, Status = status, Outcome = outcome });
+            testPassed ? L("Тест пройден", "Test passed") : L("Остановлено", "Stopped");
+        Publish(Snapshot with { State = pause ? RunState.Paused : RunState.Idle, Status = status,
+            Outcome = outcome, TestPassed = testPassed });
     }
 
     string Explain(Exception error) => error switch

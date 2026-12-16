@@ -116,6 +116,7 @@ internal static class SessionMessages {
   {"Нет подтверждения отпускания F3. Повторите","F3 release not confirmed. Try again"},
   {"Фраза слишком короткая. Повторите с F3","Too short. Try again with F3"},
   {"Повтор отправлен в OpenAI","Voice repeat sent to OpenAI"},
+  {"Повтор устарел. Слушаю дальше.","Voice repeat expired. Still listening."},
   {"Дождитесь ответа на предыдущий повтор","Wait for the previous answer"},
   {"Для теста нужен русский голос Windows. Звук Zoom от него не зависит.","The test needs a Russian Windows voice. Zoom audio works without it."},
   {"Windows прервала синтез тестового вопроса.","Windows stopped synthesizing the test question."},

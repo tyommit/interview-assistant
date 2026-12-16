@@ -142,7 +142,7 @@ internal sealed partial class MainWindow
         result.Foreground = error ? Peach : Secondary;
         result.Text = s.Outcome.Length > 0 ? s.Outcome : s.State switch
         {
-            RunState.Idle when s.Test && s.Answers > 0 => L("Тест GPT завершён.", "GPT test complete."),
+            RunState.Idle when s.TestPassed => L("Тест GPT завершён.", "GPT test complete."),
             RunState.Idle => L("«Тест GPT» отправляет синтетическую речь без захвата звука Zoom и микрофона.",
                                "Test GPT sends synthetic speech without capturing Zoom or microphone audio."),
             RunState.Running when s.Test => L("Проверяю голосовой запрос…", "Testing voice input…"),

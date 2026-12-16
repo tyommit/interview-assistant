@@ -43,6 +43,7 @@ internal sealed class VoiceRepeat {
  internal bool Tracking {get{var cmd=selected;return cmd.Down!=null&&!cmd.Finished&&!cmd.Released&&!cmd.Cancelled;}}
  internal const string BusyPress="F3 пропущена во время отправки. Нажмите F3 ещё раз";
  const string ModifiedPress="Запись отменена. Повторите с F3 без других клавиш";
+ const string MicUnavailable="Микрофон недоступен. Проверьте вход";
  Command used;
  long lastWindow;
  internal Func<CancellationToken,IMicInput> Open=ct=>new Microphone(ct);
@@ -121,11 +122,16 @@ internal sealed class VoiceRepeat {
      return true;
     };
 #if PORTABLE_DESKTOP
-    var microphone=input as Microphone;
-    if(microphone!=null)microphone.WaitReady(ct,()=>selected==cmd&&watch.ElapsedMilliseconds<8000&&
+    var microphone=input as IReadyMicInput;
+    bool ready=microphone==null||microphone.WaitReady(ct,()=>selected==cmd&&watch.ElapsedMilliseconds<8000&&
      (auto?window()==id:keepRecording()));
+    ct.ThrowIfCancellationRequested();
 #endif
     if(selected!=cmd || (auto?window()!=id:!keepRecording()))return;
+#if PORTABLE_DESKTOP
+    // The ready marker may also arrive just after the last deadline check.
+    if(!ready||watch.ElapsedMilliseconds>=8000){note=MicUnavailable;return;}
+#endif
     Feedback(cmd,auto?"Слушаю один повтор":"Говорите, затем отпустите F3",true);
     Action<byte[]> receive=packet=>{
      if(selected!=cmd||ct.IsCancellationRequested||!keepRecording())return;
@@ -152,7 +158,7 @@ internal sealed class VoiceRepeat {
         e is UnauthorizedAccessException || e is InvalidOperationException ||
         e is System.IO.IOException || e is TimeoutException || e is NotSupportedException))throw;
    if(audio!=null)Array.Clear(audio,0,audio.Length);
-   audio=null;note="Микрофон недоступен. Проверьте вход";
+   audio=null;note=MicUnavailable;
   }finally{
    if(!ct.IsCancellationRequested&&selected==cmd)Feedback(cmd,note,false);
   }

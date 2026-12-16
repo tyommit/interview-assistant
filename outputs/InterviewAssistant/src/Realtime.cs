@@ -30,6 +30,7 @@ internal static class Keys {
 }
 #endif
 internal class SpeechGate {
+ internal const int SilencePeak=12;
  // Drop digital silence after VAD has received enough padding. Hold a short pre-roll.
  const int Block=1920;
  byte[] block=new byte[Block];
@@ -46,7 +47,7 @@ internal class SpeechGate {
    var b=block;block=new byte[Block];offset=0;
    int peak=Audio.Peak(b);
    if(observe!=null)observe(b,peak);
-   if(peak>12)tail=32;
+   if(peak>SilencePeak)tail=32;
    if(tail>0){
     while(pre.Count>0)push(pre.Dequeue());
     push(b);tail--;
@@ -75,7 +76,9 @@ internal sealed class RealtimeTurns {
  }
  readonly Queue<Turn> committed=new Queue<Turn>();
  readonly HashSet<string> added=new HashSet<string>();
- readonly RecentIds seen=new RecentIds(128);
+ // Replayed commits may have fresh event IDs. Keep audio identities for
+ // a long session too, without retaining the audio or unbounded history.
+ readonly RecentIds seen=new RecentIds(2048);
  Turn active,fragment;
  bool uncertain;
  string lastQuestion,lastAnswer;
@@ -85,9 +88,17 @@ internal sealed class RealtimeTurns {
  internal readonly Queue<Pair> Recent=new Queue<Pair>();
  internal string ActiveId {get{return active==null?null:active.Id;}}
  internal bool IsRepeat {get{return active!=null&&active.RepeatOf!=null;}}
- internal string FragmentId {get{return fragment==null?null:fragment.Id;}}
+ // A repeat can be held across a newer, unfinished Zoom question. Keep
+ // that question for Zoom, without including it in an unrelated repeat.
+ bool SeparateFragment {get{return fragment!=null&&IsRepeat&&active.RepeatOf!=fragment.Id;}}
+ internal string FragmentId {get{return fragment==null||SeparateFragment?null:fragment.Id;}}
  internal bool HasPending {get{return active!=null||committed.Count>0||added.Count>0;}}
  internal bool Known(string id){return seen.Contains(id);}
+ internal void WithdrawRepeat(){
+  if(!IsRepeat)throw new InvalidOperationException();
+  // No response was requested. Do not consume a pending Zoom fragment.
+  active=null;
+ }
  internal string DropStaleRepeat(RepeatControl repeats){
   if(active!=null||committed.Count==0||committed.Peek().RepeatOf==null||repeats.CanAnswer)return null;
   string id=committed.Dequeue().Id;
@@ -109,13 +120,19 @@ internal sealed class RealtimeTurns {
   if(active!=null||committed.Count==0||!added.Remove(committed.Peek().Id))return null;
   active=committed.Dequeue();
   // SpeechGate compresses long silence on the wire. Compare local VAD event times.
-  if(fragment!=null&&(broad||(IsRepeat?active.RepeatOf!=fragment.Id:
-      active.Time-fragment.Time>8000||(uncertain&&(active.Start<fragment.End||active.Start-fragment.End>1500))))){
+  if(fragment!=null&&(broad||(!IsRepeat&&
+      (active.Time-fragment.Time>8000||(uncertain&&(active.Start<fragment.End||active.Start-fragment.End>1500)))))){
    expired=fragment.Id;fragment=null;
   }
   return active.Id;
  }
  internal string[] Finish(bool retainFragment,string question,string answer,bool skipped=false){
+  if(SeparateFragment){
+   string micId=active.Id;
+   if(question!=null)Remember(question,answer,micId);
+   active=null;
+   return new[]{micId};
+  }
   var remove=new List<string>();
   // A bare skip is ambiguous. Allow just one short, measured prefix for the
   // immediately following request. Two skips must never form a rolling chain.
@@ -136,7 +153,7 @@ internal sealed class RealtimeTurns {
  // A newer Zoom answer can arrive while F3 is held. Link the originating
  // pair by its local ID, without sending IDs or changing the stored history.
  internal object[] History(string answeredOrigin=null){
-  string origin=IsRepeat&&fragment==null?(answeredOrigin??active.RepeatOf):null;
+  string origin=IsRepeat&&FragmentId==null?(answeredOrigin??active.RepeatOf):null;
   var data=new List<object>(Recent.Count);
   foreach(var pair in Recent){
    if(!string.IsNullOrEmpty(origin)&&pair.ItemId==origin)
@@ -178,7 +195,7 @@ internal sealed class RepeatControl:IDisposable {
     Title=valid?zoomTitle:null,Answer=valid?zoomAnswer:null};
   }
  }
- bool used,added,queued,mayEcho;
+ bool used,added,queued,mayEcho,signalAfterLocalEnd;
  long echoWindow;
  string echoId,echoTitle,echoAnswer;
  TaskCompletionSource<bool> pending;
@@ -191,21 +208,21 @@ internal sealed class RepeatControl:IDisposable {
  }
  void NewWindow(string id){
   Resolve(false);
-  zoom=id;zoomTitle=zoomAnswer=null;number++;expires=0;used=false;
+  zoom=id;zoomTitle=zoomAnswer=null;number++;expires=0;used=signalAfterLocalEnd=false;
  }
  // Fallback only. Require at least 240 ms of substantial alternating PCM,
  // followed by 400 ms of quiet. Observe original 40 ms blocks once, before
  // pre-roll is replayed. This never commits or modifies the server VAD buffer.
- static bool Audible(byte[] b,int peak){
-  if(peak<300)return false;
+ static bool Audible(byte[] b,int peak,bool quietSignal=false){
+  if(peak<(quietSignal?SpeechGate.SilencePeak+1:300))return false;
   // This local fallback can open a microphone. A click can mask the hum in
   // one half of a block. Require both halves to pass the mains check.
   if(b.Length==1920&&(MicPhrase.IsHum(b,960)||MicPhrase.IsHum(b,1920)))return false;
-  int positive=0,negative=0;
+  int positive=0,negative=0,limit=quietSignal?SpeechGate.SilencePeak+1:160;
   for(int i=0;i<b.Length;i+=2){
    short value=(short)(b[i]|(b[i+1]<<8));
-   if(value>=160)positive++;
-   if(value<=-160)negative++;
+   if(value>=limit)positive++;
+   if(value<=-limit)negative++;
    if(positive>=24&&negative>=24)return true;
   }
   return false;
@@ -213,6 +230,10 @@ internal sealed class RepeatControl:IDisposable {
  internal void Block(byte[] data,int peak){
   bool audible=Audible(data,peak);
   lock(sync){
+   // Quiet speech can reach the server without passing the stricter local
+   // microphone trigger. Remember that evidence across quiet blocks.
+   if(zoom==null&&expires!=0&&!signalAfterLocalEnd)
+    signalAfterLocalEnd=audible||Audible(data,peak,true);
    if(audible){
     quiet=0;
     if(voiced<6&&++voiced==6&&(zoom==null||expires!=0))NewWindow(null);
@@ -233,7 +254,11 @@ internal sealed class RepeatControl:IDisposable {
     // close the microphone and start recording the second half separately.
     // Once a new audible run has begun after local silence, bind its VAD to
     // a fresh turn even before block six. Otherwise block six loses that ID.
-    if(zoom==null&&number!=0&&(expires==0||(voiced==0&&clock()-localEnd<=1800))){
+    // Elapsed time alone cannot prove there was another question. While
+    // no fresh local speech has started, an unbound fallback keeps its
+    // original identity, consumed flag and deadline even after a long delay.
+    if(zoom==null&&number!=0&&(expires==0||
+       (voiced==0&&(!signalAfterLocalEnd||clock()-localEnd<=1800)))){
      zoom=id;
      if(holding!=null&&holding.Window==number)holding.Id=id;
      if(mic!=null&&sourceWindow==number)source=id;
@@ -474,7 +499,7 @@ If history already answers the same question and there is no new aspect, return 
   object value;return obj!=null&&obj.TryGetValue(key,out value)?value as Dictionary<string,object>:null;
  }
  Task Send(object data,CancellationToken ct){return TrySend(data,ct,null);}
- async Task<bool> TrySend(object data,CancellationToken ct,Func<CancellationToken,bool> admit){
+ async Task<bool> TrySend(object data,CancellationToken ct,Func<CancellationToken,bool> admit,bool repeatResponse=false){
   using(var deadline=new CancellationTokenSource(turnTimeout))
   using(var budget=CancellationTokenSource.CreateLinkedTokenSource(ct,deadline.Token)){
    var token=budget.Token;
@@ -484,6 +509,9 @@ If history already answers the same question and there is no new aspect, return 
      token.ThrowIfCancellationRequested();
      var bytes=Encoding.UTF8.GetBytes(encoder.Serialize(data));
      token.ThrowIfCancellationRequested();
+     // A local utterance or expiry can invalidate an automatic repeat
+     // while the sender is waiting for a preceding WebSocket write.
+     if(repeatResponse&&!repeats.CanAnswer)return false;
      if(admit!=null){
       if(!admit(token))return false;
       // Cancelling a ClientWebSocket write aborts the entire socket. A mic
@@ -714,8 +742,16 @@ If history already answers the same question and there is no new aspect, return 
   activeResponseId=null;
   if(SyntheticTrace!=null)SyntheticTrace("request audio="+id+" fragment="+turns.FragmentId+" technical history="+turns.Recent.Count);
   string instructions=Instructions(turns.IsRepeat,broad,expanded,repeats.MightRepeatAnswer(id));
-  await Send(new {type="response.create",response=new {conversation="none",max_output_tokens=expanded?800:450,instructions=instructions,output_modalities=new[]{"text"},
-   metadata=new {audio_item_id=id},input=input.ToArray()}},ct).ConfigureAwait(false);
+  bool sent=await TrySend(new {type="response.create",response=new {conversation="none",max_output_tokens=expanded?800:450,instructions=instructions,output_modalities=new[]{"text"},
+   metadata=new {audio_item_id=id},input=input.ToArray()}},ct,null,turns.IsRepeat).ConfigureAwait(false);
+  if(!sent){
+   turns.WithdrawRepeat();
+   repeats.Completed(id,false);
+   await DeleteAudio(id,ct).ConfigureAwait(false);
+   deadline.CancelAfter(Timeout.Infinite);
+   Outcome("Повтор устарел. Слушаю дальше.");
+   await RequestNext(deadline,inputs,true).ConfigureAwait(false);
+  }
  }
  sealed class InputTiming {
   internal long Start=-1,End=-1,Due;
