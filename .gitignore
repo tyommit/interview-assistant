@@ -42,6 +42,9 @@
 *.7z
 bin/
 obj/
+__pycache__/
+*.pyc
+/desktop/dist/
 .vs/
 *.user
 *.suo

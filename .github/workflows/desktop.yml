@@ -1,0 +1,42 @@
+name: Desktop ports
+
+on:
+  push:
+    branches: [main, codex/desktop-ports]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  desktop:
+    name: ${{ matrix.rid }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { runner: ubuntu-24.04, rid: linux-x64 }
+          - { runner: ubuntu-24.04-arm, rid: linux-arm64 }
+          - { runner: macos-15, rid: osx-arm64, swift: arm64 }
+          - { runner: macos-15-intel, rid: osx-x64, swift: x86_64 }
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Test two isolated PipeWire streams and speech synthesis
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends pipewire-bin pipewire libspa-0.2-modules espeak-ng
+          python3 -I -B desktop/native/linux/test_audio.py
+          python3 -I -B desktop/native/linux/smoke_pipewire.py
+
+      - name: Build and test ScreenCaptureKit helper without recording
+        if: runner.os == 'macOS'
+        run: |
+          bash desktop/native/macos/build.sh "$RUNNER_TEMP/ia-audio" "${{ matrix.swift }}"
+          "$RUNNER_TEMP/ia-audio" self-test
