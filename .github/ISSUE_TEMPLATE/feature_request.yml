@@ -1,0 +1,38 @@
+name: Предложить улучшение
+description: Расскажите, в какой ситуации нужна функция и как проверить результат.
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Предложение будет публичным.** Придумайте пример с нуля.
+        Не публикуйте ключи, персональные данные, записи, снимки экрана, журналы, ссылки или коды встреч.
+  - type: textarea
+    id: problem
+    attributes:
+      label: Что сейчас мешает
+      placeholder: После пропуска вопроса трудно понять, к какой реплике относится оставшаяся подсказка.
+    validations:
+      required: true
+  - type: textarea
+    id: behavior
+    attributes:
+      label: Как должна работать функция
+      description: Отметьте, если изменятся доступ к звуку, передача данных или расходы на API.
+      placeholder: Пока новой подсказки нет, показывать рядом с заголовком пометку «Предыдущий ответ».
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Как проверить результат
+      description: Опишите вымышленный пример и наблюдаемый результат.
+      placeholder: После пропуска на карточке видна пометка. Когда приходит новая подсказка, пометка исчезает.
+    validations:
+      required: true
+  - type: checkboxes
+    id: privacy
+    attributes:
+      label: Проверка перед публикацией
+      options:
+        - label: В предложении нет секретов, персональных данных и материалов реальных встреч.
+          required: true

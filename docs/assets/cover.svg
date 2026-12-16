@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="368" viewBox="0 0 1280 368" role="img" aria-labelledby="title">
+  <title id="title">Interview Assistant · Zoom audio to live text</title>
+  <defs>
+    <linearGradient id="night" x2="1" y2=".25">
+      <stop stop-color="#101824"/><stop offset=".55" stop-color="#0c1725"/><stop offset="1" stop-color="#14283a"/>
+    </linearGradient>
+    <radialGradient id="light">
+      <stop stop-color="#1fada0" stop-opacity=".26"/><stop offset="1" stop-color="#199791" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="audio">
+      <stop stop-color="#6086ba" stop-opacity=".16"/><stop offset=".35" stop-color="#91cbfc"/>
+      <stop offset=".7" stop-color="#61ebc8"/><stop offset="1" stop-color="#77f9d3"/>
+    </linearGradient>
+    <linearGradient id="pane" x2=".75" y2="1">
+      <stop stop-color="#254252"/><stop offset="1" stop-color="#112032"/>
+    </linearGradient>
+    <linearGradient id="edge" x2="1" y2=".7">
+      <stop stop-color="#89f7d9"/><stop offset=".55" stop-color="#498381"/><stop offset="1" stop-color="#36556d"/>
+    </linearGradient>
+    <pattern id="dots" width="24" height="24" patternUnits="userSpaceOnUse">
+      <circle cx="12" cy="12" r="1.25" fill="#a3d0ff" opacity=".22"/>
+    </pattern>
+    <clipPath id="frame"><rect width="1280" height="368" rx="24"/></clipPath>
+  </defs>
+  <g clip-path="url(#frame)">
+    <rect width="1280" height="368" fill="url(#night)"/>
+    <ellipse cx="896" cy="178" rx="486" ry="334" fill="url(#light)"/>
+    <rect x="500" width="780" height="368" fill="url(#dots)"/>
+    <g fill="none" stroke="#74ebcd" opacity=".16">
+      <circle cx="1008" cy="184" r="171"/>
+      <circle cx="1008" cy="184" r="220"/>
+      <circle cx="1008" cy="184" r="268" stroke-dasharray="4 10"/>
+    </g>
+    <g transform="translate(72 67)" stroke="#6de6c0" stroke-width="5" stroke-linecap="round">
+      <path d="M0 -3v6 M9 -11v22 M18 -17v34 M27 -8v16 M36 -3v6"/>
+    </g>
+    <text x="130" y="75" fill="#acceeb" font-family="Consolas, monospace" font-size="22" font-weight="600" letter-spacing="3">ZOOM + REALTIME</text>
+    <g font-family="Segoe UI, Arial, sans-serif" font-size="106" font-weight="700" letter-spacing="-4">
+      <text x="62" y="191" fill="#f5f9ff">Interview</text>
+      <text x="62" y="300" fill="#70e7c3">Assistant</text>
+    </g>
+    <path fill="none" stroke="url(#audio)" stroke-linecap="round" stroke-width="8"
+      d="M536 182v4 M552 177v14 M568 173v22 M584 165v38 M600 177v14 M616 159v50 M632 130v108 M648 143v82 M664 166v36 M680 153v62 M696 119v130 M712 91v186 M728 135v98 M744 162v44 M760 146v76 M776 125v118 M792 160v48 M808 176v16 M824 181v6"/>
+    <path d="M842 184h54" stroke="#72efce" stroke-width="3" stroke-dasharray="4 6"/>
+    <g transform="translate(884 84)">
+      <rect x="29" y="25" width="271" height="184" rx="26" fill="#0d1c31" stroke="#375875" stroke-width="2"/>
+      <path d="M26 0H245Q271 0 271 26V152Q271 178 245 178H90L46 211V178H26Q0 178 0 152V26Q0 0 26 0Z"
+        fill="url(#pane)" stroke="url(#edge)" stroke-width="2.5" stroke-linejoin="round"/>
+      <circle cx="38" cy="39" r="8" fill="#71eac6"/>
+      <g stroke-linecap="round">
+        <path d="M61 39h82" stroke="#70e7c3" stroke-width="9"/>
+        <path d="M35 80h199M35 106h166M35 132h111" stroke="#dfefff" stroke-width="10"/>
+        <path d="M161 124v16" stroke="#70e7c3" stroke-width="4"/>
+      </g>
+    </g>
+  </g>
+</svg>

@@ -1,0 +1,4 @@
+* text=auto eol=lf
+# Preserve the original bytes of the verified Windows sources and scripts.
+outputs/** -text !eol
+*.png binary
