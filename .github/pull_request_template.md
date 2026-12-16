@@ -9,7 +9,8 @@ PR будет публичным. Используйте только вымыш
 ## Как проверено / Tests
 
 <!-- Run the offline suite and include the results and limitations. For a bug, show the failing test.
-Для кода запустите pwsh -NoProfile -File ./scripts/check-offline.ps1
+Windows · pwsh -NoProfile -File ./scripts/check-offline.ps1
+Linux / macOS · dotnet run --project desktop/Tests/DesktopTests.csproj
 Укажите результат и непроверенные случаи. Для исправления ошибки покажите, какой тест её воспроизводит. -->
 
 ## Влияние на пользователя / User impact

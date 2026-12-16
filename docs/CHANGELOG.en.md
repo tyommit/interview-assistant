@@ -2,6 +2,12 @@
 
 # Changelog
 
+## 1.5.0 preview · Linux and macOS
+
+- [New x64 and ARM64 apps](desktop.en.md) share answer logic with Windows. Startup language follows your system or the `--ru` and `--en` flags.
+- Zoom audio selection via PipeWire or ScreenCaptureKit, independent microphone controls, an in-memory key and a consent check before starting.
+- The [build workflow](../.github/workflows/desktop.yml) tests and packages each architecture. Windows stays at 1.4.0.
+
 ## 1.4.0 · December 16, 2026
 
 - Added an [English build](README.en.md). Both builds let you switch the interface and future answers between English and Russian before a session or after **Stop**.

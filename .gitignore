@@ -45,6 +45,7 @@ obj/
 __pycache__/
 *.pyc
 /desktop/dist/
+/out/
 .vs/
 *.user
 *.suo

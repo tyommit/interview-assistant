@@ -2,6 +2,14 @@
 
 # Testing and limitations
 
+## Linux and macOS · 1.5.0 preview
+
+With .NET 10 SDK installed, run `dotnet run --project desktop/Tests/DesktopTests.csproj`. Tests cover event parsing, split audio samples, language switching, consent, shortcuts after focus loss, pausing and history. The UI tests use a simulated session.
+
+[GitHub Actions](../.github/workflows/desktop.yml) creates two synthetic streams in a separate PipeWire instance on Linux. On macOS it checks application filtering and audio conversion with synthetic data. After packaging, the workflow extracts the archive and starts the window in both languages. It also reads test speech on Linux and verifies the bundle signature and helper self-test on macOS.
+
+Device permissions, physical keyboards, the installed Zoom client and OpenAI behavior during a real call remain unverified. [Setup and limitations](desktop.en.md).
+
 ## Offline checks for version 1.4.0
 
 On Windows x64 with .NET Framework 4.8, WPF and System.Speech, open PowerShell 7 at the repository root. Close any instances running from the working directory before rebuilding.

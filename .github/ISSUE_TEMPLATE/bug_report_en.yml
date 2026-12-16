@@ -9,7 +9,7 @@ body:
   - type: input
     id: environment
     attributes:
-      label: App version, executable, selected language and Windows version
+      label: App version, executable, language, operating system and architecture
       placeholder: Interview Assistant 1.4.0, InterviewAssistant.en.exe, English, Windows 10 x64
     validations:
       required: true

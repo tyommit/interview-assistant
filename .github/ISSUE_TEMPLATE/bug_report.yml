@@ -10,7 +10,7 @@ body:
   - type: input
     id: environment
     attributes:
-      label: Версия приложения, файл, язык окна и Windows
+      label: Версия приложения, файл, язык окна, система и архитектура
       placeholder: Interview Assistant 1.4.0, InterviewAssistant.en.exe, русский, Windows 10 x64
     validations:
       required: true

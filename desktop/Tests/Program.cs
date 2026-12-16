@@ -32,6 +32,20 @@ static class Tests
         b.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
     }
 
+    sealed class SyntheticInput(Action afterRead) : IMicInput
+    {
+        public void Read(Action<byte[]> emit, CancellationToken token)
+        {
+            var tone = new byte[24000];
+            for (int i = 0; i < tone.Length / 2; i++)
+                BitConverter.TryWriteBytes(tone.AsSpan(i * 2), (short)(2000 * Math.Sin(i * .09)));
+            emit(tone);
+            afterRead();
+        }
+
+        public void Dispose() { }
+    }
+
     static void CheckWindow(bool english)
     {
         var attempts = new System.Collections.Concurrent.ConcurrentQueue<Session>();
@@ -65,11 +79,20 @@ static class Tests
         Pump(() => c.Snapshot.Ready);
         Check(!B("Language").IsEnabled && c.Voice == VoiceMode.Key && attempts.Count == 1, "locked language and explicit repeat");
         var s = attempts.First();
-        c.PressRepeat();
+        var voice = (VoiceRepeat)s.RepeatCapture.Target;
         var time = Environment.TickCount;
-        c.Pulse(unchecked(time + 320));
-        c.ReleaseRepeat();
-        Check(!c.Snapshot.Recording && c.Snapshot.Outcome.Contains("F3"), "delayed key release cancels instead of submitting");
+        int reads = 0, sends = 0;
+        voice.Open = _ => new SyntheticInput(() =>
+        {
+            if (++reads > 1) throw new Exception("Capture continued after a delayed release");
+            c.Pulse(unchecked(time + 320));
+            c.ReleaseRepeat();
+        });
+        c.PressRepeat();
+        voice.Poll(() => 0, (_, _, _) => { sends++; return Task.FromResult(true); }, CancellationToken.None);
+        Dispatcher.UIThread.RunJobs();
+        Check(reads == 1 && sends == 0 && !c.Snapshot.Recording && c.Snapshot.Outcome.Contains("F3"),
+              "delayed key release discards synthetic speech without submitting");
         c.Pulse(unchecked(time + 16000));
         Check(c.ZoomSilent, "show missing audio after prolonged silence");
         s.Level(600);

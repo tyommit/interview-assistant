@@ -2,7 +2,15 @@
 
 # How Interview Assistant works
 
-The app runs as a single Windows process. The system C# compiler packages the WPF window, session logic and Realtime client in one executable, with XAML embedded as a resource. The app has no backend of its own and no conversation database.
+## Shared code and platforms
+
+[Linux and macOS](desktop.en.md) use an [Avalonia window](../desktop/App/Ui/) on .NET 10. Both compile Audio, Realtime, Session, VoiceRepeat and Language from the [shared C# folder](../outputs/InterviewAssistant/src/). The `PORTABLE_DESKTOP` symbol separates platform dependencies. [DesktopController](../desktop/App/DesktopController.cs) handles connections and pauses, rejects stale events and clears history on stop.
+
+[NativeAudio](../desktop/App/Core/NativeAudio.cs) starts a separate process per source. On Linux the [Python helper](../desktop/native/linux/) connects the selected PipeWire stream to a private input. On macOS the [Swift helper](../desktop/native/macos/) uses ScreenCaptureKit for Zoom and AVFoundation for the independent microphone. Once the helper reports readiness, the app reads 24 kHz mono PCM16LE from the output pipe. The test question uses speech synthesis without opening either capture source.
+
+## Windows client
+
+The rest of this page covers Windows. The app runs as a single process. The system C# compiler packages the WPF window, session logic and Realtime client in one executable, with XAML embedded as a resource. The app has no backend of its own and no conversation database.
 
 ## Language in version 1.4.0
 

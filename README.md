@@ -9,11 +9,11 @@
 **Тренируйтесь отвечать на технические вопросы в Zoom на русском и английском.**
 
 [![Windows CI](https://github.com/tyommit/interview-assistant/actions/workflows/windows.yml/badge.svg?branch=main)](https://github.com/tyommit/interview-assistant/actions/workflows/windows.yml)
-[![Версия 1.4.0](https://img.shields.io/badge/версия-1.4.0-55d6b6)](CHANGELOG.md)
-![Windows x64](https://img.shields.io/badge/Windows-x64-3578bd)
-![.NET Framework 4.8](https://img.shields.io/badge/.NET_Framework-4.8-6849a7)
+[![Linux + macOS CI](https://github.com/tyommit/interview-assistant/actions/workflows/desktop.yml/badge.svg?branch=main)](https://github.com/tyommit/interview-assistant/actions/workflows/desktop.yml)
+![Windows x64](https://img.shields.io/badge/Windows-1.4.0-3578bd)
+![Linux + macOS](https://img.shields.io/badge/Linux_%C2%B7_macOS-1.5.0_preview-55d6b6)
 
-[Быстрый старт](#быстрый-старт) · [Смена языка](#смена-языка) · [Инструкция](outputs/InterviewAssistant/Инструкция.md) · [Проверки](docs/testing.md) · [Архитектура](docs/architecture.md)
+[Windows](#быстрый-старт) · [Linux и macOS](docs/desktop.md) · [Смена языка](#смена-языка) · [Инструкция](outputs/InterviewAssistant/Инструкция.md) · [Проверки](docs/testing.md) · [Архитектура](docs/architecture.md)
 
 </div>
 
@@ -21,6 +21,16 @@
 
 > [!IMPORTANT]
 > Используйте помощник только там, где разрешены ИИ-подсказки и участники согласны на передачу звука в OpenAI. API платный. Даже реплики, которые отсеет фильтр «Только технические», могут расходовать кредиты.
+
+## Выберите систему
+
+| Платформа | Сборка | Для запуска |
+| --- | --- | --- |
+| [Windows x64](#быстрый-старт) | 1.4.0 · EXE | .NET Framework 4.8. Ключ сохраняется в профиле Windows. |
+| [Linux x64 и ARM64](docs/desktop.md#linux) | 1.5.0 preview · TAR.GZ | PipeWire, X11 или XWayland и совместимый настольный Zoom. |
+| [macOS · Apple Silicon и Intel](docs/desktop.md#macos) | 1.5.0 preview · ZIP | macOS 15 или новее. Требуется разрешение на захват системного звука. |
+
+[Инструкция для Linux и macOS](docs/desktop.md) охватывает установку, разрешения и сборку из исходников. В этих версиях оба языка в одном приложении, ключ вводится при каждом запуске, а клавиши F2 и F3 работают в активном окне помощника. Проверки в реальной встрече ещё не было.
 
 ## Как это выглядит
 
@@ -44,16 +54,18 @@
 
 Нажмите **English** или **Русский** в верхней панели до запуска или после «Стоп». Язык меняется у интерфейса, новых заголовков, ответов и тестового вопроса. Текст уже полученного ответа остаётся прежним. Во время сеанса, паузы и теста кнопка недоступна.
 
+На Linux и macOS можно выбрать язык при запуске с помощью `--ru` или `--en`. На Windows начальный язык определяется файлом.
+
 | Язык при запуске | Файл | Команда сборки из папки приложения |
 | --- | --- | --- |
 | Русский | `InterviewAssistant.exe` | `.\build.ps1` |
 | [English](docs/README.en.md) | `InterviewAssistant.en.exe` | `.\build.ps1 -Language en` |
 
-Достаточно одной сборки. Обе поддерживают два языка и используют общий ключ в вашем профиле Windows. При новом запуске возвращается начальный язык выбранного файла.
+На Windows достаточно одной сборки. Обе поддерживают два языка и используют общий ключ в вашем профиле Windows. При новом запуске возвращается начальный язык выбранного файла.
 
 ## Быстрый старт
 
-Понадобятся **Windows x64**, .NET Framework 4.8 с WPF и System.Speech, настольный Zoom Workplace и ключ проекта OpenAI с доступом к Realtime. Браузерный Zoom не поддерживается. Сборка использует системный компилятор C#.
+Для этой инструкции понадобятся **Windows x64**, .NET Framework 4.8 с WPF и System.Speech, настольный Zoom Workplace и ключ проекта OpenAI с доступом к Realtime. Браузерный Zoom не поддерживается. Сборка использует системный компилятор C#.
 
 ### 1. Получите код и соберите программу
 
@@ -96,7 +108,9 @@ powershell.exe -NoProfile -STA -ExecutionPolicy RemoteSigned -File .\outputs\Set
 
 ## Для разработчиков
 
-Для автономной проверки в PowerShell 7 не нужны ключ API, звуковое устройство или встреча Zoom.
+[Клиент Linux и macOS](desktop/App/) и [его тесты](desktop/Tests/) используют .NET 10. Запустите `dotnet run --project desktop/Tests/DesktopTests.csproj` из корня проекта.
+
+Для автономной проверки Windows в PowerShell 7 не нужны ключ API, звуковое устройство или встреча Zoom.
 
 ```powershell
 pwsh -NoProfile -File .\scripts\check-offline.ps1

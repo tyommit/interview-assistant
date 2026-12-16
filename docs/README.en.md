@@ -9,11 +9,11 @@
 **Practice technical interviews in Zoom with live prompts in English or Russian.**
 
 [![Windows CI](https://github.com/tyommit/interview-assistant/actions/workflows/windows.yml/badge.svg?branch=main)](https://github.com/tyommit/interview-assistant/actions/workflows/windows.yml)
-[![Version 1.4.0](https://img.shields.io/badge/version-1.4.0-55d6b6)](CHANGELOG.en.md)
-![Windows x64](https://img.shields.io/badge/Windows-x64-3578bd)
-![.NET Framework 4.8](https://img.shields.io/badge/.NET_Framework-4.8-6849a7)
+[![Linux + macOS CI](https://github.com/tyommit/interview-assistant/actions/workflows/desktop.yml/badge.svg?branch=main)](https://github.com/tyommit/interview-assistant/actions/workflows/desktop.yml)
+![Windows x64](https://img.shields.io/badge/Windows-1.4.0-3578bd)
+![Linux + macOS](https://img.shields.io/badge/Linux_%C2%B7_macOS-1.5.0_preview-55d6b6)
 
-[Quick start](#quick-start) · [Switch languages](#switch-languages) · [User guide](../outputs/InterviewAssistant/Guide.en.md) · [Testing](testing.en.md) · [Architecture](architecture.en.md)
+[Windows](#quick-start) · [Linux and macOS](desktop.en.md) · [Switch languages](#switch-languages) · [User guide](../outputs/InterviewAssistant/Guide.en.md) · [Testing](testing.en.md) · [Architecture](architecture.en.md)
 
 </div>
 
@@ -21,6 +21,16 @@ Join a Zoom meeting with a practice partner and try answering their questions in
 
 > [!IMPORTANT]
 > Use this only where AI assistance is allowed and everyone has agreed to send audio to OpenAI. API usage costs money. Even speech that the **Technical only** filter skips can incur charges.
+
+## Choose a platform
+
+| Platform | Build | Requirements |
+| --- | --- | --- |
+| [Windows x64](#quick-start) | 1.4.0 · EXE | .NET Framework 4.8. Your key is stored in your Windows profile. |
+| [Linux x64 and ARM64](desktop.en.md#linux) | 1.5.0 preview · TAR.GZ | PipeWire, X11 or XWayland and a compatible Zoom desktop client. |
+| [macOS · Apple Silicon and Intel](desktop.en.md#macos) | 1.5.0 preview · ZIP | macOS 15 or later. Allow system audio capture. |
+
+The [Linux and macOS guide](desktop.en.md) covers setup, permissions and building from source. Each preview includes both languages. Enter your key when you launch the app. F2 and F3 work while the assistant window is active. Live meeting behavior is still unverified.
 
 ## See it in action
 
@@ -44,12 +54,14 @@ Your partner asks why you would use a savepoint in a database transaction. Then 
 
 Click **Русский** or **English** in the title bar before starting or after clicking **Stop**. This changes the interface, the language requested for future question summaries and answers, and the voice used by **Test GPT**. Previously displayed answers stay in their original language. The switch is disabled during a session, while paused and during a test.
 
+On Linux and macOS, pass `--ru` or `--en` at launch. On Windows, the executable sets the initial language.
+
 | Startup language | Executable | Build command from the app folder |
 | --- | --- | --- |
 | English | `InterviewAssistant.en.exe` | `.\build.ps1 -Language en` |
 | [Русский](../README.md) | `InterviewAssistant.exe` | `.\build.ps1` |
 
-You only need one build. Both support both languages and share the same key in your Windows profile. Each app starts in its default language when reopened.
+On Windows, you only need one build. Both support both languages and share the same key in your Windows profile. Each app starts in its default language when reopened.
 
 ## Quick start
 
@@ -96,7 +108,9 @@ Offline checks cover both builds, the language switch, the WPF window and simula
 
 ## Development
 
-Run the offline suite with PowerShell 7. It requires no API key, audio device or Zoom meeting.
+The [Linux and macOS app](../desktop/App/) and [its tests](../desktop/Tests/) use .NET 10. Run `dotnet run --project desktop/Tests/DesktopTests.csproj` from the repository root.
+
+Run the Windows offline suite with PowerShell 7. It requires no API key, audio device or Zoom meeting.
 
 ```powershell
 pwsh -NoProfile -File .\scripts\check-offline.ps1
