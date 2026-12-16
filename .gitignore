@@ -13,6 +13,7 @@
 !/outputs/InterviewAssistant/build.ps1
 !/outputs/InterviewAssistant/check.ps1
 !/outputs/InterviewAssistant/Инструкция.md
+!/outputs/InterviewAssistant/Guide.en.md
 !/outputs/InterviewAssistant/src/
 /outputs/InterviewAssistant/src/*
 !/outputs/InterviewAssistant/src/*.cs

@@ -1,0 +1,47 @@
+name: Report a bug
+description: Describe a reproducible problem with a fictional example.
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **This issue will be public.** Use made-up questions and synthetic events. Never share recordings, screenshots, logs, credentials, personal information or meeting links.
+        You do not need to join a meeting, enable your microphone or spend API credits to report a problem.
+  - type: input
+    id: environment
+    attributes:
+      label: App version, executable, selected language and Windows version
+      placeholder: Interview Assistant 1.4.0, InterviewAssistant.en.exe, English, Windows 10 x64
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Include the modes you selected and the sequence of events. Mention pause duration if relevant.
+      placeholder: |
+        1. Select Technical only and Standard answer.
+        2. Ask "What does a database index do?"
+        3. Follow up with "When might it slow writes down?"
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior
+      placeholder: The answer explains why writes can require updating the index.
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: What happened
+      description: Describe the status shown in the app and how often the problem occurs.
+    validations:
+      required: true
+  - type: checkboxes
+    id: privacy
+    attributes:
+      label: Privacy
+      options:
+        - label: This report contains no credentials, personal information or material from real meetings.
+          required: true

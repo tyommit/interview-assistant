@@ -19,9 +19,15 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Build application
+      - name: Build Russian and English applications
         shell: pwsh
-        run: ./outputs/InterviewAssistant/build.ps1
+        run: |
+          ./outputs/InterviewAssistant/build.ps1
+          ./outputs/InterviewAssistant/build.ps1 -Language en
+
+      - name: Verify default languages
+        shell: pwsh
+        run: ./scripts/check-builds.ps1
 
       - name: Run offline checks
         shell: pwsh

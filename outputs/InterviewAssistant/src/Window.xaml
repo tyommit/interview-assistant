@@ -1,6 +1,6 @@
 <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
  xmlns:shell="clr-namespace:System.Windows.Shell;assembly=PresentationFramework"
- Title="Interview Assistant 1.3.5" FontFamily="Segoe UI" FontSize="14" Foreground="#F1F5FB" Background="#111821"
+ Title="Interview Assistant 1.4.0" FontFamily="Segoe UI" FontSize="14" Foreground="#F1F5FB" Background="#111821"
  Width="800" Height="610" MinWidth="700" MinHeight="455" WindowStartupLocation="CenterScreen" WindowStyle="None"
  Topmost="True" UseLayoutRounding="True" TextOptions.TextFormattingMode="Display">
  <shell:WindowChrome.WindowChrome>
@@ -40,32 +40,33 @@
    <Grid Name="DragBar" Background="Transparent">
     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
      <Path Stroke="#68E1BF" StrokeThickness="3" StrokeStartLineCap="Round" StrokeEndLineCap="Round" VerticalAlignment="Center" Data="M2,10 L2,14 M8,5 L8,19 M14,1 L14,23 M20,7 L20,17 M26,10 L26,14"/>
-     <TextBlock Text="Interview Assistant   1.3.5" Margin="11,0,0,0" VerticalAlignment="Center" FontSize="16" FontWeight="SemiBold"/>
+     <TextBlock Text="Interview Assistant   1.4.0" Margin="11,0,0,0" VerticalAlignment="Center" FontSize="16" FontWeight="SemiBold"/>
     </StackPanel>
     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
-     <Button Name="Pin" Content="Поверх окон  ✓" Foreground="#77E4C6" Style="{StaticResource quiet}" FontSize="13" ToolTip="Закрепить или открепить окно"/>
+     <Button Name="Language" Style="{StaticResource quiet}" FontSize="13" Foreground="#81E8CF" Margin="0,0,5,0"/>
+     <Button Name="Pin" Foreground="#77E4C6" Style="{StaticResource quiet}" FontSize="13"/>
      <Rectangle Width="1" Height="16" Margin="7,0,8,0" Fill="#384554"/>
-     <Button Name="Smaller" Content="А−" Style="{StaticResource quiet}" ToolTip="Уменьшить шрифт"/>
-     <Button Name="Larger" Content="А+" Style="{StaticResource quiet}" ToolTip="Увеличить шрифт"/>
-     <Button Name="Min" Content="&#xE921;" FontFamily="Segoe MDL2 Assets" FontSize="12" Margin="10,0,3,0" Style="{StaticResource quiet}" ToolTip="Свернуть"/>
-     <Button Name="Exit" Content="&#xE8BB;" FontFamily="Segoe MDL2 Assets" FontSize="13" Style="{StaticResource quiet}" ToolTip="Остановить и закрыть"/>
+     <Button Name="Smaller" Content="A−" Style="{StaticResource quiet}"/>
+     <Button Name="Larger" Content="A+" Style="{StaticResource quiet}"/>
+     <Button Name="Min" Content="&#xE921;" FontFamily="Segoe MDL2 Assets" FontSize="12" Margin="10,0,3,0" Style="{StaticResource quiet}"/>
+     <Button Name="Exit" Content="&#xE8BB;" FontFamily="Segoe MDL2 Assets" FontSize="13" Style="{StaticResource quiet}"/>
     </StackPanel>
    </Grid>
    <Border Grid.Row="1" CornerRadius="11" Padding="16,11,16,13" Background="#1C2836">
     <StackPanel>
-     <TextBlock Name="QuestionTitle" Text="ВОПРОС" Style="{StaticResource caption}"/>
+     <TextBlock Name="QuestionTitle" Style="{StaticResource caption}"/>
      <ScrollViewer MaxHeight="70" VerticalScrollBarVisibility="Auto" Name="QScroll">
-      <TextBlock Name="Question" Text="Здесь появится суть вопроса собеседника" FontSize="17" Margin="0,4,4,0" TextWrapping="Wrap" Foreground="#DCE6F3"/>
+      <TextBlock Name="Question" FontSize="17" Margin="0,4,4,0" TextWrapping="Wrap" Foreground="#DCE6F3"/>
      </ScrollViewer>
     </StackPanel>
    </Border>
    <Grid Grid.Row="2" Margin="2,14,2,10">
     <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
     <DockPanel LastChildFill="False">
-     <TextBlock Name="AnswerTitle" Text="ТЕХНИЧЕСКИЙ ОТВЕТ" DockPanel.Dock="Left" Foreground="#72DEC2" VerticalAlignment="Center" Style="{StaticResource caption}"/>
-     <Button Name="Filter" Content="Только технические  ⇄" DockPanel.Dock="Right" Foreground="#81E8CF" Padding="9,4" FontSize="13" ToolTip="Нажмите, чтобы сменить режим для следующей реплики без перезапуска"/>
-     <Button Name="Detail" Content="Обычный ответ  ⇄" DockPanel.Dock="Right" Foreground="#C4D8FF" Padding="9,4" FontSize="13" Margin="0,0,6,0"/>
-     <Button Name="Clear" Content="Очистить" Style="{StaticResource quiet}" FontSize="12" DockPanel.Dock="Right" Padding="8,4" ToolTip="Убрать текст с экрана"/>
+     <TextBlock Name="AnswerTitle" DockPanel.Dock="Left" Foreground="#72DEC2" VerticalAlignment="Center" Style="{StaticResource caption}"/>
+     <Button Name="Filter" DockPanel.Dock="Right" Foreground="#81E8CF" Padding="9,4" FontSize="13"/>
+     <Button Name="Detail" DockPanel.Dock="Right" Foreground="#C4D8FF" Padding="9,4" FontSize="13" Margin="0,0,6,0"/>
+     <Button Name="Clear" Style="{StaticResource quiet}" FontSize="12" DockPanel.Dock="Right" Padding="8,4"/>
     </DockPanel>
     <ScrollViewer Grid.Row="1" Name="AScroll" VerticalScrollBarVisibility="Auto" Margin="0,6,0,0">
      <TextBlock Name="Answer" TextWrapping="Wrap" FontSize="22" Margin="0,0,9,6" Foreground="#F2F6FB"/>
@@ -76,12 +77,12 @@
      <DockPanel>
       <StackPanel Orientation="Horizontal" DockPanel.Dock="Left">
        <Path Stroke="#94AEC6" StrokeThickness="1.6" StrokeStartLineCap="Round" StrokeEndLineCap="Round" VerticalAlignment="Center" Data="M5,5 A3,3 0 0 1 11,5 L11,11 A3,3 0 0 1 5,11 Z M2,10 L2,11 A6,6 0 0 0 14,11 L14,10 M8,17 L8,20 M5,20 L11,20"/>
-       <TextBlock Text="Мой голос → OpenAI" Foreground="#BCD0E2" FontSize="13" FontWeight="SemiBold" Margin="8,0,14,0" VerticalAlignment="Center"/>
-       <Button Name="MicOff" Content="Выкл" FontSize="13" Padding="11,6" ToolTip="Слушать только Zoom. Отменить текущую запись микрофона."/>
-       <Button Name="MicKey" Content="Удерживать F3" FontSize="13" Padding="11,6" Margin="5,0" ToolTip="После начала прослушивания удерживайте F3 и повторите вопрос. Когда отпустите клавишу, фраза уйдёт в OpenAI."/>
-       <Button Name="MicAuto" Content="Авто" FontSize="13" Padding="11,6" ToolTip="После реплики Zoom микрофон может включиться до получения ответа. Если подсказки нет, одна ваша фраза может уйти в OpenAI, даже при выключенном микрофоне в Zoom."/>
+       <TextBlock Name="VoiceLabel" Foreground="#BCD0E2" FontSize="13" FontWeight="SemiBold" Margin="8,0,14,0" VerticalAlignment="Center"/>
+       <Button Name="MicOff" FontSize="13" Padding="11,6"/>
+       <Button Name="MicKey" FontSize="13" Padding="11,6" Margin="5,0"/>
+       <Button Name="MicAuto" FontSize="13" Padding="11,6"/>
       </StackPanel>
-      <TextBlock Name="MicState" FontSize="13" Margin="8,0,2,0" Foreground="#B1C4D8" VerticalAlignment="Center" TextAlignment="Right" TextWrapping="Wrap" Text="Микрофон выключен"/>
+      <TextBlock Name="MicState" FontSize="13" Margin="8,0,2,0" Foreground="#B1C4D8" VerticalAlignment="Center" TextAlignment="Right" TextWrapping="Wrap"/>
      </DockPanel>
     </Border>
    <Border Padding="0,10,0,10">
@@ -89,11 +90,11 @@
      <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
      <StackPanel Orientation="Horizontal">
       <Ellipse Name="Dot" Width="8" Height="8" Fill="#8EA6C0" Margin="2,0,9,0"/>
-      <TextBlock Name="Status" Text="Остановлено" VerticalAlignment="Center" FontWeight="SemiBold"/>
+      <TextBlock Name="Status" VerticalAlignment="Center" FontWeight="SemiBold"/>
       <TextBlock Name="Timer" Text="00:00" FontFamily="Consolas" VerticalAlignment="Center" Margin="14,1,0,0" Foreground="#B4C6DB"/>
      </StackPanel>
      <StackPanel Orientation="Horizontal" Grid.Column="1">
-      <TextBlock Name="Source" Text="Zoom  ·  без микрофона" Foreground="#A1B4CA" FontSize="13" VerticalAlignment="Center" Margin="0,0,10,0"/>
+      <TextBlock Name="Source" Foreground="#A1B4CA" FontSize="13" VerticalAlignment="Center" Margin="0,0,10,0"/>
       <Border Height="6" Width="92" CornerRadius="3" Background="#273749" VerticalAlignment="Center">
        <Border Name="Meter" HorizontalAlignment="Left" CornerRadius="3" Background="#68E1BF" Width="0"/>
       </Border>
@@ -106,17 +107,15 @@
      <ColumnDefinition Width="1.2*"/><ColumnDefinition Width="8"/><ColumnDefinition Width="1.12*"/><ColumnDefinition Width="8"/>
      <ColumnDefinition Width="0.70*"/><ColumnDefinition Width="8"/><ColumnDefinition Width="1.23*"/>
     </Grid.ColumnDefinitions>
-    <Button Name="Start" Content="Начать Zoom" FontSize="16" Foreground="#08261F" Background="#6FE4C1" Padding="4,6" ToolTip="Начать или закончить прослушивание Zoom"/>
-    <Button Name="Pause" Grid.Column="2" Content="Пауза  ·  F2" IsEnabled="False" FontSize="15" Padding="3,6" Foreground="#FFE1A4" Background="#473A2B" ToolTip="Пауза станет доступна после запуска. На паузе звук не передаётся."/>
-    <Button Name="Test" Grid.Column="4" Content="Тест GPT" Padding="4,6" ToolTip="Отправить в OpenAI один синтетический вопрос без звука Zoom"/>
-    <Button Name="Model" Grid.Column="6" Content="GPT Realtime 2.1  ⇄" Padding="4,6" FontSize="13" ToolTip="Переключить между основной моделью и Mini"/>
+    <Button Name="Start" FontSize="16" Foreground="#08261F" Background="#6FE4C1" Padding="4,6"/>
+    <Button Name="Pause" Grid.Column="2" IsEnabled="False" FontSize="15" Padding="3,6" Foreground="#FFE1A4" Background="#473A2B"/>
+    <Button Name="Test" Grid.Column="4" Padding="4,6"/>
+    <Button Name="Model" Grid.Column="6" Content="GPT Realtime 2.1  ⇄" Padding="4,6" FontSize="13"/>
    </Grid>
    <StackPanel Grid.Row="5">
-    <TextBlock Name="Result" Foreground="#BFE0FF" Margin="0,9,0,0" TextWrapping="Wrap" FontSize="13" Text="Подсказки по звуку из Zoom. Микрофон компьютера выключен для помощника."/>
+    <TextBlock Name="Result" Foreground="#BFE0FF" Margin="0,9,0,0" TextWrapping="Wrap" FontSize="13"/>
     <TextBlock Name="Info" Foreground="#A8BBD1" FontSize="12" TextWrapping="Wrap" Margin="0,4,0,0"/>
    </StackPanel>
   </Grid>
  </Border>
 </Window>
-
-

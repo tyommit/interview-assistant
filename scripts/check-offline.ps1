@@ -75,23 +75,16 @@ internal static class SessionRunner
 '@ | Set-Content -LiteralPath $sessionEntry -Encoding utf8BOM
     Invoke-CheckSuite -Name Session -CompilerOptions $coreReferences -Sources ($core + $sessionChecks + $sessionEntry)
 
-    # ViewChecks exercises WPF offscreen. Point the startup existence check at the test folder.
+    # Offscreen tests inject a runner and key availability. Compile the real UI source.
     $main = Join-Path $source 'Main.cs'
-    $viewMain = Join-Path $scratch.FullName 'Main.cs'
-    $mainCode = Get-Content -Raw -LiteralPath $main
-    $keyCheck = 'File.Exists(Keys.FileName)'
-    if ([regex]::Matches($mainCode, [regex]::Escape($keyCheck)).Count -ne 1) {
-        throw 'Update the offline WPF fixture to match the application key check.'
-    }
-    $mainCode.Replace($keyCheck, 'File.Exists(System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "offline-test-key.dpapi"))') |
-        Set-Content -LiteralPath $viewMain -Encoding utf8BOM
-    Invoke-CheckSuite -Name View -CompilerOptions ($viewReferences + '/main:ViewChecks') -Sources (
-        $core + $viewMain + $voiceRepeat + (Join-Path $source 'ViewChecks.cs')
-    )
+    $language = Join-Path $source 'Language.cs'
+    $viewSources = $core + $main + $language + $voiceRepeat + (Join-Path $source 'ViewChecks.cs')
+    Invoke-CheckSuite -Name View -CompilerOptions ($viewReferences + '/main:ViewChecks') -Sources $viewSources
+    Invoke-CheckSuite -Name EnglishView -CompilerOptions ($viewReferences + '/main:ViewChecks' + '/define:ENGLISH') -Sources $viewSources
 
     $voiceChecks = @('MicChecks.cs', 'RepeatChecks.cs', 'VoiceChecks.cs') | ForEach-Object { Join-Path $source $_ }
     Invoke-CheckSuite -Name Voice -CompilerOptions ($viewReferences + '/warnaserror+' + '/main:Interview.VoiceChecks') -Sources (
-        $core + $main + $voiceRepeat + $voiceChecks
+        $core + $main + $language + $voiceRepeat + $voiceChecks
     )
 
     Invoke-CheckSuite -Name Boundary -Sources @((Join-Path $source 'Session.cs'), (Join-Path $source 'SessionBoundary.cs'))

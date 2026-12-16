@@ -1,0 +1,29 @@
+[Русский](../CHANGELOG.md) / **English** · [Home](README.en.md)
+
+# Changelog
+
+## 1.4.0 · December 16, 2026
+
+- Added an [English build](README.en.md). Both builds let you switch the interface and future answers between English and Russian before a session or after **Stop**.
+- English mode requests English question summaries and answers, including follow-ups and voice repeats. **Test GPT** uses an English sample question and a matching Windows voice.
+- The setup wizard opens in English or Russian. Switching languages keeps the key field masked and preserves what you typed.
+- CI builds both versions and checks their startup languages. [How we test](testing.en.md).
+
+## 1.3.5 · December 15, 2026
+
+- Updated handling of short follow-ups and questions covering several topics. F3 repeats include a hint about the original topic while it remains in recent history.
+- The window hides two common Russian introductions if an answer follows.
+- Expanded tests for repeats and streaming text. [Results and limitations](testing.en.md).
+
+## 1.3.4
+
+- Introduced two answer lengths. Standard requests 3–4 sentences. Extended requests 5–7 sentences with an example or important exception. The change applies to the next request.
+
+## 1.3.3
+
+- Restored the main model’s standard reasoning level of `low`.
+- During send delays the client groups up to three ready audio blocks. A single block is sent immediately.
+
+## 1.3
+
+- Added optional voice repeats using the Windows microphone. Select **Hold F3** or **Auto**. The microphone is off by default.

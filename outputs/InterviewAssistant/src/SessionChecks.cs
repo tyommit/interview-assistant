@@ -171,7 +171,17 @@ internal static class SessionChecks {
   if(quiet<580||quiet>900)throw new Exception("sparse packets: "+quiet+" ms of silence after 900 ms");
   Console.WriteLine("OK sparse packets deliver VAD silence ("+quiet+" ms after 900 ms)");
  }
+ static void DemoLanguages(){
+  var session=new Session();
+  if(session.English||session.DemoLanguage!="ru"||session.DemoQuestion!="В чём разница между HDD и SSD?")
+   throw new Exception("unexpected default demo language");
+  session.English=true;
+  if(session.DemoLanguage!="en"||session.DemoQuestion!="What is the difference between an HDD and an SSD?")
+   throw new Exception("English demo must use an English question and voice");
+  Console.WriteLine("OK demo voice and question follow the session language");
+ }
  internal static void Run(){
+  DemoLanguages();
   MissingPackets();
   TailCadence();
   ReturningPackets();

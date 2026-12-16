@@ -258,7 +258,7 @@ internal sealed partial class MainView {
  bool globalRepeat,voiceReady;
  VoiceMode voiceMode;
  VoiceRepeat listener;
- string ZoomLabel {get{return voiceMode==VoiceMode.Off?"Zoom  ·  без микрофона":"Звук Zoom";}}
+ string ZoomLabel {get{return voiceMode==VoiceMode.Off?L("Zoom  ·  без микрофона","Zoom  ·  Mic off"):L("Звук Zoom","Zoom audio");}}
  void SetupVoice(){
   w.PreviewKeyUp+=(o,e)=>{
    if(!globalRepeat&&listener!=null&&e.Key==Key.F3)listener.KeyReleased(e.Timestamp);
@@ -281,12 +281,15 @@ internal sealed partial class MainView {
   voiceMode=selected;
   ActivateVoice();
   if(mode==Mode.Running)source.Text=ZoomLabel;
-  else{
-   source.Text=selected==VoiceMode.Off?ZoomLabel:"Захват выключен";
-   result.Text=selected==VoiceMode.Auto?"Авто может отправить одну фразу в OpenAI, даже если микрофон в Zoom выключен.":
-    selected==VoiceMode.Key?"Удерживайте F3 во время повтора. Отпустите, чтобы передать фразу в OpenAI.":
-    "Подсказки по звуку из Zoom. Микрофон компьютера выключен для помощника.";
-  }
+  else IdleVoiceHint();
+ }
+ void IdleVoiceHint(){
+  source.Text=voiceMode==VoiceMode.Off?ZoomLabel:L("Захват выключен","Capture off");
+  result.Text=voiceMode==VoiceMode.Auto?
+   L("Авто может отправить одну фразу в OpenAI, даже если микрофон в Zoom выключен.","Auto may send one phrase to OpenAI even when you are muted in Zoom."):
+   voiceMode==VoiceMode.Key?
+   L("Удерживайте F3 во время повтора. Отпустите, чтобы передать фразу в OpenAI.","Hold F3 and repeat the question. Release to send your voice to OpenAI."):
+   L("Подсказки по звуку из Zoom. Микрофон компьютера выключен для помощника.","Using Zoom audio only. The assistant's microphone is off.");
  }
  void PressRepeat(){
   if(listener!=null&&voiceReady&&mode==Mode.Running&&voiceMode==VoiceMode.Key&&Unmodified())
@@ -299,8 +302,8 @@ internal sealed partial class MainView {
    OnUI(session,()=>{
     if(listener!=worker||!voiceReady||worker.Revision!=revision||voiceMode==VoiceMode.Off)return;
     if(!recording&&(msg=="Повтор отправлен в OpenAI"||msg=="Дождитесь ответа на предыдущий повтор"||msg==VoiceRepeat.BusyPress)){
-     result.Text=msg;ShowMic(ReadyHint(),false);
-    }else ShowMic(msg??ReadyHint(),recording);
+     result.Text=Message(msg);ShowMic(ReadyHint(),false);
+    }else ShowMic(Message(msg)??ReadyHint(),recording);
    });
   };
   session.RepeatCapture=worker.Run;
@@ -326,10 +329,10 @@ internal sealed partial class MainView {
   VoiceControls();
  }
  string ReadyHint(){
-  if(mode==Mode.Idle)return voiceMode==VoiceMode.Key?"F3 доступна после старта":"Авто включится после старта";
+  if(mode==Mode.Idle)return voiceMode==VoiceMode.Key?L("F3 доступна после старта","F3 available after start"):L("Авто включится после старта","Auto enabled after start");
   if(voiceMode==VoiceMode.Key)
-   return voiceReady&&!globalRepeat?"F3 только в окне помощника":"Удерживайте F3 для повтора";
-  return "Жду повтор после вопроса";
+   return voiceReady&&!globalRepeat?L("F3 только в окне помощника","F3 only in this window"):L("Удерживайте F3 для повтора","Hold F3 to repeat");
+  return L("Жду повтор после вопроса","Waiting for a repeat");
  }
  void ShowMic(string msg,bool recording){
   var label=Label("MicState");
@@ -342,7 +345,7 @@ internal sealed partial class MainView {
   StyleChoice(Btn("MicOff"),enabled,show==VoiceMode.Off);
   StyleChoice(Btn("MicKey"),enabled,show==VoiceMode.Key);
   StyleChoice(Btn("MicAuto"),enabled,show==VoiceMode.Auto);
-  ShowMic(show==VoiceMode.Off?"Микрофон выключен":!voiceReady&&mode!=Mode.Idle?"Ожидаю подключения":ReadyHint(),false);
+  ShowMic(show==VoiceMode.Off?L("Микрофон выключен","Microphone off"):!voiceReady&&mode!=Mode.Idle?L("Ожидаю подключения","Waiting for connection"):ReadyHint(),false);
  }
  static void StyleChoice(Button button,bool enabled,bool selected){
   button.IsEnabled=enabled;

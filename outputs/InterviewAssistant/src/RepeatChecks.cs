@@ -535,6 +535,50 @@ internal static class RepeatChecks {
    }
   }
  }
+ static bool HasCyrillic(string text){
+  return text.Any(c=>c>='\u0400'&&c<='\u04ff');
+ }
+ static void EnglishPrompts(){
+  foreach(bool broad in new[]{false,true})
+  foreach(bool expanded in new[]{false,true}){
+   var s=new Wire();
+   s.Inspect(()=>{s.Api.English=true;s.Api.AllQuestions=()=>broad;s.Api.Expanded=()=>expanded;});
+   s.Step(()=>s.Api.Configure(CancellationToken.None,broad?"gpt-realtime-2.1-mini":"gpt-realtime-2.1"));
+   s.Inspect(()=>s.Api.RestoreHistory("[[\"Past topic\",\"A past answer.\"]]"));
+   s.Speech("a");s.Reply("a","TECH\nDatabase indexes\nIndexes can speed up reads.");
+   s.Step(async ()=>{if(!await s.Repeat())throw new Exception("English F3 rejected");});
+   s.Added();s.Reply(null,"SKIP");s.Run();
+   var session=(Json)s.Messages("session.update").Single()["session"];
+   var initial=(string)session["instructions"];
+   string mode=" broad="+broad+" expanded="+expanded;
+   Check(initial.Contains("in English")&&!HasCyrillic(initial)&&initial.Contains("TECH")&&initial.Contains("CONTINUE")&&
+    session.ContainsKey("reasoning")!=broad,"English session instructions and model settings"+mode);
+   Check(s.Requests.Length==2&&s.Answers.Single()=="Database indexes|Indexes can speed up reads."&&s.Refs(1)==s.Mic&&
+    s.StateText=="Слушаю Zoom","English responses keep the wire format and UI event keys"+mode);
+   var rows=HistoryRows(s,1);
+   Check(rows.Length==2&&(string)rows[0]["question"]=="Past topic"&&(bool)rows[1]["repeatSource"]&&
+    s.Input(1).Contains("oldest to newest")&&!HasCyrillic(s.Input(1)),"English history and repeat source"+mode);
+   for(int i=0;i<2;i++){
+    bool repeat=i==1;
+    var request=s.Requests[i];
+    string p=(string)request["instructions"];
+    Check(!HasCyrillic(p)&&p.Contains("title and answer in English")&&p.Contains("TECH")&&
+     p.Contains("3–4 short sentences")!=expanded&&p.Contains("5–7 sentences")==expanded&&
+     p.Contains(expanded?"130 words":"70 words")&&(int)request["max_output_tokens"]==(expanded?800:450),
+     "English reply language, length and limit"+mode+" repeat="+repeat);
+    Check(p.Contains("repeatSource=true")==repeat&&p.Contains("candidate's microphone")==repeat&&
+     p.Contains("CONTINUE")==(!repeat&&!broad)&&p.Contains("~")==!repeat&&
+     p.Contains("technical questions")==!broad&&p.Contains("any topic")==broad&&
+     p.Contains("SKIP")==(repeat||!broad),"English filter and source"+mode+" repeat="+repeat);
+   }
+  }
+  var late=Fallback();
+  late.Inspect(()=>late.Api.English=true);
+  late.Added();late.Speech("late");late.Reply(null,"TECH\nIndex lookup\nAn index helps.");
+  late.Reply("late","SKIP");late.Run();
+  var instructions=(string)late.Requests[1]["instructions"];
+  Check(instructions.Contains("arrived late")&&!HasCyrillic(instructions),"late Zoom duplicate rule follows the language");
+ }
  static void AnswerModes(){
   foreach(bool broad in new[]{false,true}){
    var s=new Wire();
@@ -705,6 +749,7 @@ internal static class RepeatChecks {
   }
  }
  internal static void Run(){
+  EnglishPrompts();
   ZoomHum();HoldAcrossTopics();Manual();Timeout();Bounds();Pending();Stale();Cancel();LateAck();
   Local();DelayedVad();LateTech();
   CommitCancellation();Settings();StandardSession();AudioPackets();FollowUpHistory();Prompts();AnswerModes();

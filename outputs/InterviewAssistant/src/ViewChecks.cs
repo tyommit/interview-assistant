@@ -19,15 +19,81 @@ internal class ViewChecks {
  [STAThread] static int Main(){
   try{
    var app=new Application();SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext(app.Dispatcher));
-   var view=new MainView();
+   var view=new MainView((session,model,demo,token)=>Task.FromResult(0));
    var pause=view.Window.FindName("Pause") as Button;
    Check(pause!=null && pause.Visibility==Visibility.Visible && !pause.IsEnabled,"separate pause control visible while idle, inactive until start");
+#if ENGLISH
+   EnglishStartup(view.Window);
+#else
+   LanguageSwitch();
    RepeatModes();
    AnswerPresentation();
    Exercise();
    ImmediateCompletion();
+#endif
    return 0;
   }catch(Exception e){Console.WriteLine("FAIL "+e);return 1;}
+ }
+ static void EnglishStartup(Window w){
+  Func<string,Button> button=name=>(Button)w.FindName(name);
+  Func<string,string> label=name=>((TextBlock)w.FindName(name)).Text;
+  Check(button("Start").Content.ToString()=="Start Zoom"&&button("Language").Content.ToString()=="Русский","English build starts with English controls");
+  Check(label("Status")=="Stopped"&&label("MicState")=="Microphone off"&&label("QuestionTitle")=="QUESTION","English build idle with microphone off");
+  Check(label("Answer").Contains("Test GPT")&&label("Info").Contains("No API key"),"English build startup instructions");
+  Click(button("Language"));
+  Check(button("Start").Content.ToString()=="Начать Zoom"&&label("MicState")=="Микрофон выключен","English build switches to Russian");
+  Click(button("Language"));
+  Check(button("Start").Content.ToString()=="Start Zoom"&&label("Status")=="Stopped","English build switches back without starting");
+  w.Close();
+ }
+ static void LanguageSwitch(){
+  Session live=null;
+  int runs=0;
+  bool keySaved=false;
+  var view=new MainView((session,model,demo,token)=>{
+   runs++;live=session;
+   session.State(demo?"Проверка":"Слушаю Zoom");
+   return Task.Delay(-1,token);
+  },()=>keySaved);
+  var w=view.Window;
+  Func<string,Button> button=name=>(Button)w.FindName(name);
+  Func<string,string> label=name=>((TextBlock)w.FindName(name)).Text;
+  var language=button("Language");
+  Check(language!=null&&language.IsEnabled&&language.Content.ToString()=="English","Russian build offers English before start");
+  Click(button("Filter"));Click(button("Detail"));Click(button("MicKey"));Click(button("Pin"));
+  Click(language);
+  Check(runs==0&&language.Content.ToString()=="Русский"&&button("Start").Content.ToString()=="Start Zoom","language changes without audio or a model request");
+  Check(!w.Topmost&&button("Pin").Content.ToString()=="Always on top"&&label("MicState").Contains("F3"),"language switch preserves pin and voice settings");
+  Check(button("Filter").Content.ToString().Contains("All questions")&&button("Detail").Content.ToString().Contains("Extended answer"),"language switch preserves filter and answer length");
+  Check(label("Info").Contains("API key")&&button("MicAuto").ToolTip.ToString().Contains("muted"),"English key setup and independent microphone warning");
+  Check(label("QuestionTitle")=="QUESTION"&&label("Answer").Contains("Test GPT")&&label("Status")=="Stopped","English idle labels");
+  keySaved=true;
+  Click(language);Click(language);
+  Check(label("Info").Contains("consent")&&!label("Info").Contains("No API key")&&runs==0,"changing language refreshes the setup notice after the key is saved");
+  Click(button("Start"));Until(()=>label("Status")=="Listening to Zoom");
+  Check(live.English&&!language.IsEnabled&&live.AllQuestions()&&live.Expanded()&&label("MicState").Contains("F3"),"session locks language and preserves options");
+  live.Outcome("Вопрос оборвался. Жду продолжение…");Until(()=>label("Result").Contains("continue"));
+  live.State("Слышу речь");Until(()=>label("Status")=="Speech detected");
+  Check(label("Result").Contains("speech"),"English status and outcome while listening");
+  live.Text("Savepoint","Direct answer: Roll back to the savepoint.",true);
+  Until(()=>label("Answer")=="Roll back to the savepoint.");
+  Click(button("Pause"));Until(()=>label("Status")=="Paused");
+  Check(!language.IsEnabled&&button("Pause").Content.ToString().Contains("Resume")&&label("MicState")=="Microphone off","pause keeps language and disarms microphone");
+  Click(button("Pause"));Until(()=>label("Status")=="Listening to Zoom");
+  Check(live.English&&live.Prior.Contains("Direct answer: Roll back")&&runs==2,"English resume preserves original history");
+  Click(button("Start"));Until(()=>label("Status")=="Stopped");
+  Check(language.IsEnabled&&label("MicState")=="Microphone off","language available again after stop");
+  Click(language);
+  Check(label("Answer")=="Roll back to the savepoint."&&label("Status")=="Остановлено"&&runs==2,"switch back without translating or losing a displayed answer");
+  Click(language);Click(button("Test"));Until(()=>label("Status")=="Testing");
+  Check(label("Question").Contains("difference")&&label("QuestionTitle")=="TEST QUESTION"&&!language.IsEnabled,"demo uses the selected language");
+  Click(button("Start"));Until(()=>label("Status")=="Stopped");
+  w.Close();
+  var failure=new MainView((session,model,demo,token)=>{throw new Failure("Доступ к OpenAI отклонён. Проверьте ключ и права на выбранную модель.");});
+  w=failure.Window;
+  Click(button("Language"));Click(button("Start"));Until(()=>label("Status")=="Error");
+  Check(label("Info").Contains("access")&&label("Answer")==label("Info"),"English model access failure");
+  w.Close();
  }
  static void RepeatModes(){
   Session last=null;

@@ -57,6 +57,7 @@ internal sealed class ZoomTail {
  }
 }
 internal class Session{
+ internal bool English=false;
  internal string Prior="";
  internal Func<bool> AllQuestions=()=>false;
  internal Func<bool> Expanded=()=>false;
@@ -67,22 +68,30 @@ internal class Session{
  internal Action<Realtime,CancellationToken> RepeatCapture {get;set;}
  internal Action<string> Trace=delegate{};
  internal const string TestQuestion="В чём разница между HDD и SSD?";
+ internal const string EnglishTestQuestion="What is the difference between an HDD and an SSD?";
+ internal string DemoQuestion {get{return English?EnglishTestQuestion:TestQuestion;}}
+ internal string DemoLanguage {get{return English?"en":"ru";}}
  internal static byte[] Voice(string question){
   return VoiceAsync(question,CancellationToken.None).GetAwaiter().GetResult();
  }
  internal static Task<byte[]> VoiceAsync(string question,CancellationToken stop){
-  // SAPI raises completion on its creator's context. Keep it off the dispatcher.
-  return Task.Run(()=>Synthesize(question,stop),stop);
+  return VoiceAsync(question,stop,"ru");
  }
- static async Task<byte[]> Synthesize(string question,CancellationToken stop){
+ static Task<byte[]> VoiceAsync(string question,CancellationToken stop,string language){
+  // SAPI raises completion on its creator's context. Keep it off the dispatcher.
+  return Task.Run(()=>Synthesize(question,stop,language),stop);
+ }
+ static async Task<byte[]> Synthesize(string question,CancellationToken stop,string language){
   stop.ThrowIfCancellationRequested();
   using(var buffer=new MemoryStream())
   using(var voice=new SpeechSynthesizer()){
    stop.ThrowIfCancellationRequested();
-   var ru=voice.GetInstalledVoices().FirstOrDefault(v=>v.Enabled&&v.VoiceInfo.Culture.TwoLetterISOLanguageName=="ru");
+   var selected=voice.GetInstalledVoices().FirstOrDefault(v=>v.Enabled&&v.VoiceInfo.Culture.TwoLetterISOLanguageName==language);
    stop.ThrowIfCancellationRequested();
-   if(ru==null)throw new Failure("Для теста нужен русский голос Windows. Звук Zoom от него не зависит.");
-   voice.SelectVoice(ru.VoiceInfo.Name);
+   if(selected==null)throw new Failure(language=="en"?
+    "The test requires an English Windows voice. Zoom audio works without it.":
+    "Для теста нужен русский голос Windows. Звук Zoom от него не зависит.");
+   voice.SelectVoice(selected.VoiceInfo.Name);
    stop.ThrowIfCancellationRequested();
    voice.SetOutputToAudioStream(buffer,new SpeechAudioFormatInfo(24000,AudioBitsPerSample.Sixteen,AudioChannel.Mono));
    var finished=new TaskCompletionSource<SpeakCompletedEventArgs>(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -176,7 +185,7 @@ internal class Session{
   if(test){
    State("Готовлю тест");
    stop.ThrowIfCancellationRequested();
-   sample=await VoiceAsync(TestQuestion,stop).ConfigureAwait(false);
+   sample=await VoiceAsync(DemoQuestion,stop,DemoLanguage).ConfigureAwait(false);
   }
   else{
    pids=Audio.ZoomRoots();
@@ -198,6 +207,7 @@ internal class Session{
    CancellationToken ct=cts.Token;
    var done=new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
    api.Trace=Trace;api.Text=Text;api.AllQuestions=AllQuestions;api.Outcome=Outcome;
+   api.English=English;
    api.Expanded=Expanded;
    api.State=s=>State(test&&s=="Слушаю Zoom"?"Проверка":s);
    api.Completed=()=>{if(test)done.TrySetResult(api.Answers>0);};

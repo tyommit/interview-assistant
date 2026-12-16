@@ -30,6 +30,7 @@ static class Audio {
 }
 class Realtime:IDisposable{
  internal Action<string> State,Trace,Outcome;
+ internal bool English;
  internal Func<bool> AllQuestions;
  internal Func<bool> Expanded;
  internal Action<string,string,bool> Text;
@@ -43,6 +44,7 @@ class Realtime:IDisposable{
   if(Harness.test=="replaced")Harness.stop.Cancel();
  }
  internal async Task Open(string model,CancellationToken ct,string prior=""){
+  if(English!=(Harness.test=="prior"))throw new Exception("wrong language before connecting");
   if(Harness.test=="connect"){
    Harness.stop.Cancel();
    if(!Harness.aborted)throw new Exception("no abort during Open");
@@ -84,7 +86,7 @@ class Harness {
    using(stop=new CancellationTokenSource(2000)){
     try{
      var session=new Session();
-     if(name=="prior")session.Expanded=()=>true;
+     if(name=="prior"){session.English=true;session.Expanded=()=>true;}
      bool listening=false,paused=false;
      session.State=s=>{
       if(name=="connected"&&s=="Подключаю звук Zoom")stop.Cancel();

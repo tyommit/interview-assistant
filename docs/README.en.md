@@ -1,41 +1,108 @@
 <div align="center">
 
+[Русский](../README.md) &nbsp; / &nbsp; **English**
+
 <img src="assets/cover.svg" width="100%" alt="Interview Assistant · Zoom + Realtime">
 
 # Interview Assistant
 
-**Russian-language prompts for technical interview practice in Zoom Workplace on Windows.**
+**Practice technical interviews in Zoom with live prompts in English or Russian.**
 
-[Русский](../README.md) · [Windows CI](https://github.com/tyommit/interview-assistant/actions/workflows/windows.yml) · [Test results (RU)](testing.md) · [Privacy (RU)](../SECURITY.md)
+[![Windows CI](https://github.com/tyommit/interview-assistant/actions/workflows/windows.yml/badge.svg?branch=main)](https://github.com/tyommit/interview-assistant/actions/workflows/windows.yml)
+[![Version 1.4.0](https://img.shields.io/badge/version-1.4.0-55d6b6)](CHANGELOG.en.md)
+![Windows x64](https://img.shields.io/badge/Windows-x64-3578bd)
+![.NET Framework 4.8](https://img.shields.io/badge/.NET_Framework-4.8-6849a7)
+
+[Quick start](#quick-start) · [Switch languages](#switch-languages) · [User guide](../outputs/InterviewAssistant/Guide.en.md) · [Testing](testing.en.md) · [Architecture](architecture.en.md)
 
 </div>
 
-Ask a practice partner to pose a technical question. The desktop app listens to audio played by Zoom and streams a short answer into a floating WPF window. Follow-up questions can use up to three recent question summaries and answers. The interface and prompts are in Russian.
+Join a Zoom meeting with a practice partner and try answering their questions in your own words. Interview Assistant summarizes each question and streams a suggested answer into a window above the meeting. It never posts replies to Zoom.
 
 > [!IMPORTANT]
-> Use this only where AI assistance is allowed and everyone has agreed to send audio to OpenAI. The API is billed separately. Audio may incur charges even if the model decides to skip the question. The app has no spending cap.
+> Use this only where AI assistance is allowed and everyone has agreed to send audio to OpenAI. API usage costs money. Even speech that the **Technical only** filter skips can incur charges.
 
-![Interview Assistant showing a synthetic follow-up about SQL savepoints](assets/savepoint.png)
+## See it in action
 
-## Build and run
+Your partner asks why you would use a savepoint in a database transaction. Then they ask, “Do the earlier changes survive?” The assistant uses recent context so you can continue without restating the topic.
 
-Use Windows x64 with .NET Framework 4.8, WPF, System.Speech and process loopback support. You need the desktop Zoom client and an OpenAI API project with Realtime access. From PowerShell, run the following commands.
+<p align="center">
+  <img src="assets/savepoint-en.png" width="800" alt="Interview Assistant 1.4.0 showing a savepoint example. The language switch is next to Always on top.">
+  <br>
+  <sub>The actual app window with a sample answer. No meeting or microphone was active.</sub>
+</p>
+
+| During practice | What to do |
+| --- | --- |
+| Get a short answer | Keep **Standard answer** selected. The target is 3–4 sentences, up to 70 words. |
+| Explore an example | Select **Extended answer** before the next question for 5–7 sentences, up to 130 words. |
+| Repeat a missed question | Select **Hold F3**, hold <kbd>F3</kbd> while speaking and release the key to send your voice. |
+| Take a break | Press <kbd>F2</kbd> and wait for **Paused**. Press again to resume with recent context. |
+| End the session | Select **Stop** or press <kbd>Esc</kbd> with the assistant in focus to clear the session history. |
+
+## Switch languages
+
+Click **Русский** or **English** in the title bar before starting or after clicking **Stop**. This changes the interface, the language requested for future question summaries and answers, and the voice used by **Test GPT**. Previously displayed answers stay in their original language. The switch is disabled during a session, while paused and during a test.
+
+| Startup language | Executable | Build command from the app folder |
+| --- | --- | --- |
+| English | `InterviewAssistant.en.exe` | `.\build.ps1 -Language en` |
+| [Русский](../README.md) | `InterviewAssistant.exe` | `.\build.ps1` |
+
+You only need one build. Both support both languages and share the same key in your Windows profile. Each app starts in its default language when reopened.
+
+## Quick start
+
+Use **Windows x64** with .NET Framework 4.8, WPF and System.Speech. You need the Zoom Workplace desktop client and an OpenAI API project with Realtime access. The app uses the system C# compiler. Browser meetings are unsupported.
+
+### 1. Build the English app
+
+Open PowerShell in your projects folder. If you do not have Git, [download the source ZIP](https://github.com/tyommit/interview-assistant/archive/refs/heads/main.zip), extract it, open PowerShell in the folder containing the root README and run only the last command.
 
 ```powershell
 git clone https://github.com/tyommit/interview-assistant.git
 Set-Location interview-assistant
-powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\outputs\InterviewAssistant\build.ps1
-powershell.exe -NoProfile -STA -ExecutionPolicy RemoteSigned -File .\outputs\Setup-Interview.ps1
-.\outputs\InterviewAssistant\InterviewAssistant.exe
+powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\outputs\InterviewAssistant\build.ps1 -Language en
 ```
 
-Enter your key in the setup window. The script checks the model list and saves the key with Windows DPAPI for the current user. It will not overwrite an existing key. You only need the final command for subsequent launches.
+`RemoteSigned` applies to this PowerShell process only. If Windows blocks scripts extracted from a downloaded ZIP, use `git clone`. Follow your organization's policies on managed devices.
 
-Join a practice meeting with computer audio, click **Начать Zoom** and wait for **Слушаю Zoom**. The optional microphone starts off. If enabled, it operates independently of Zoom mute. Press **F2** to pause or resume, then **Стоп** to end the session and clear its context. The app does not write recordings or transcripts to disk.
+### 2. Set up your key once
 
-## Verification
+```powershell
+powershell.exe -NoProfile -STA -ExecutionPolicy RemoteSigned -File .\outputs\Setup-Interview.ps1 -Language en
+```
 
-Run `pwsh -NoProfile -File .\scripts\check-offline.ps1` in PowerShell 7 for the offline suite. No key, meeting or audio hardware is required. Version 1.3.5 has been evaluated with synthetic speech. Live Zoom behavior for this version remains unverified.
+Paste your [API key](https://platform.openai.com/api-keys) into the setup window and click **Verify and save**. Setup needs Models Read permission to check the model list. It uses Windows DPAPI to encrypt the key for the current user and will not overwrite an existing file. [Key storage and privacy](SECURITY.en.md).
+
+### 3. Start the app
+
+```powershell
+.\outputs\InterviewAssistant\InterviewAssistant.en.exe
+```
+
+Audio capture is off when the app opens. **Test GPT** sends one billable synthetic question without using Zoom or the microphone. It needs a Windows voice for the selected language.
+
+For a practice session, join computer audio in Zoom, click **Start Zoom** and wait for **Listening to Zoom**. Leave **My voice → OpenAI** set to **Off** unless you want the assistant to use your microphone. The assistant’s microphone works independently of Zoom mute.
+
+> [!TIP]
+> If the answer stays the same, check the status at the bottom. The previous answer can remain visible when a question is skipped. [Troubleshoot audio and connection issues](../outputs/InterviewAssistant/Guide.en.md#testing-and-troubleshooting).
+
+## What has been tested
+
+Offline checks cover both builds, the language switch, the WPF window and simulated Realtime requests. We have not measured live Zoom accuracy or latency in either language for 1.4.0. The historical measurements are for the Russian version of 1.3.5.
+
+[Methods, limits and known issues](testing.en.md) · [Changelog](CHANGELOG.en.md)
+
+## Development
+
+Run the offline suite with PowerShell 7. It requires no API key, audio device or Zoom meeting.
+
+```powershell
+pwsh -NoProfile -File .\scripts\check-offline.ps1
+```
+
+[Source and tests](../outputs/InterviewAssistant/src/) · [Architecture](architecture.en.md) · [Contributing](CONTRIBUTING.en.md) · [Report an issue](https://github.com/tyommit/interview-assistant/issues/new/choose)
 
 ## License
 

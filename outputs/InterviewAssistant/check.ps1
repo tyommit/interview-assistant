@@ -9,11 +9,11 @@ try {
  if($LASTEXITCODE){throw "Build failed"}
  if($Online){& $testPath --online}else{& $testPath}
  if($LASTEXITCODE){throw "Check failed"}
- & "$c\csc.exe" /nologo /platform:x64 /utf8output /main:ViewChecks "/out:$testPath" /resource:src\Window.xaml,Window.xaml /r:System.Security.dll /r:System.Web.Extensions.dll /r:System.Xaml.dll "/r:$tts" "/r:$c\WPF\WindowsBase.dll" "/r:$c\WPF\PresentationFramework.dll" "/r:$c\WPF\PresentationCore.dll" src\Audio.cs src\Realtime.cs src\Session.cs src\Main.cs src\VoiceRepeat.cs src\ViewChecks.cs
+ & "$c\csc.exe" /nologo /platform:x64 /utf8output /main:ViewChecks "/out:$testPath" /resource:src\Window.xaml,Window.xaml /r:System.Security.dll /r:System.Web.Extensions.dll /r:System.Xaml.dll "/r:$tts" "/r:$c\WPF\WindowsBase.dll" "/r:$c\WPF\PresentationFramework.dll" "/r:$c\WPF\PresentationCore.dll" src\Audio.cs src\Realtime.cs src\Session.cs src\Main.cs src\Language.cs src\VoiceRepeat.cs src\ViewChecks.cs
  if($LASTEXITCODE){throw "View check build failed"}
  & $testPath
  if($LASTEXITCODE){throw "View checks failed"}
- & "$c\csc.exe" /nologo /platform:x64 /warnaserror+ /utf8output /main:Interview.VoiceChecks "/out:$testPath" /resource:src\Window.xaml,Window.xaml /r:System.Security.dll /r:System.Web.Extensions.dll /r:System.Xaml.dll "/r:$tts" "/r:$c\WPF\WindowsBase.dll" "/r:$c\WPF\PresentationFramework.dll" "/r:$c\WPF\PresentationCore.dll" src\Audio.cs src\Realtime.cs src\Session.cs src\Main.cs src\VoiceRepeat.cs src\MicChecks.cs src\RepeatChecks.cs src\VoiceChecks.cs
+ & "$c\csc.exe" /nologo /platform:x64 /warnaserror+ /utf8output /main:Interview.VoiceChecks "/out:$testPath" /resource:src\Window.xaml,Window.xaml /r:System.Security.dll /r:System.Web.Extensions.dll /r:System.Xaml.dll "/r:$tts" "/r:$c\WPF\WindowsBase.dll" "/r:$c\WPF\PresentationFramework.dll" "/r:$c\WPF\PresentationCore.dll" src\Audio.cs src\Realtime.cs src\Session.cs src\Main.cs src\Language.cs src\VoiceRepeat.cs src\MicChecks.cs src\RepeatChecks.cs src\VoiceChecks.cs
  if($LASTEXITCODE){throw "Voice repeat build failed"}
  & $testPath
  if($LASTEXITCODE){throw "Voice repeat checks failed"}
@@ -31,5 +31,3 @@ try {
  Pop-Location
  if([IO.File]::Exists($testPath)){[IO.File]::Delete($testPath)}
 }
-
-

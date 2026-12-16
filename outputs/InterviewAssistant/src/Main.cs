@@ -15,8 +15,8 @@ using System.Windows.Markup;
 using System.Windows.Threading;
 using System.Windows.Shapes;
 using System.Windows.Media.Imaging;
-[assembly:AssemblyVersion("1.3.5.0")]
-[assembly:AssemblyFileVersion("1.3.5.0")]
+[assembly:AssemblyVersion("1.4.0.0")]
+[assembly:AssemblyFileVersion("1.4.0.0")]
 namespace Interview {
 internal sealed partial class MainView{
  readonly Window w;
@@ -29,8 +29,6 @@ internal sealed partial class MainView{
  readonly Stopwatch clock=new Stopwatch();
  readonly Stopwatch signal=new Stopwatch();
  const string primary="gpt-realtime-2.1",mini="gpt-realtime-2.1-mini";
- const string note="Звук Zoom и включённые повторы передаются в OpenAI. Нужно согласие участников. Расходуются API-кредиты.";
- const string placeholder="Откройте встречу в Zoom и нажмите «Начать Zoom». Для проверки без звонка нажмите «Тест GPT».";
  CancellationTokenSource current;
  bool isTest,hasAnswer,closed,isMini;
  int count,peak;
@@ -39,16 +37,16 @@ internal sealed partial class MainView{
  void DetailMode(bool more){
   expanded=more;
   var detail=Btn("Detail");
-  detail.Content=more?"Расширенный ответ  ⇄":"Обычный ответ  ⇄";
-  detail.ToolTip=more?"5–7 фраз с примером или исключением. Нажмите, чтобы вернуться к обычным ответам со следующего запроса.":
-   "3–4 фразы. Нажмите для расширенных ответов со следующего запроса.";
+  detail.Content=more?L("Расширенный ответ  ⇄","Extended answer  ⇄"):L("Обычный ответ  ⇄","Standard answer  ⇄");
+  detail.ToolTip=more?L("5–7 фраз с примером или исключением. Нажмите, чтобы вернуться к обычным ответам со следующего запроса.","5–7 sentences with an example or exception. Click for standard answers starting with the next request."):
+   L("3–4 фразы. Нажмите для расширенных ответов со следующего запроса.","3–4 sentences. Click for extended answers starting with the next request.");
  }
  readonly TextBlock result;
  void FilterMode(bool all){
   allQuestions=all;
-  Btn("Filter").Content=all?"Все вопросы  ⇄":"Только технические  ⇄";
-  Label("AnswerTitle").Text=all?"ОТВЕТ GPT":"ТЕХНИЧЕСКИЙ ОТВЕТ";
-  result.Text=all?"Все вопросы. Задайте вопрос с телефона и сделайте паузу.":"Технические вопросы и уточнения. Бытовые вопросы пропускаются.";
+  Btn("Filter").Content=all?L("Все вопросы  ⇄","All questions  ⇄"):L("Только технические  ⇄","Technical only  ⇄");
+  Label("AnswerTitle").Text=all?L("ОТВЕТ GPT","GPT ANSWER"):L("ТЕХНИЧЕСКИЙ ОТВЕТ","TECHNICAL ANSWER");
+  result.Text=all?L("Все вопросы. Задайте вопрос с телефона и сделайте паузу.","All questions. Ask a question from another device and pause."):L("Технические вопросы и уточнения. Бытовые вопросы пропускаются.","Technical questions and follow-ups. Small talk is skipped.");
  }
  internal void UseAll(){FilterMode(true);}
  internal Window Window{get{return w;}}
@@ -56,27 +54,32 @@ internal sealed partial class MainView{
  Button Btn(string name){return Find<Button>(name);}
  TextBlock Label(string name){return Find<TextBlock>(name);}
  static Brush Color(string name){return (Brush)new BrushConverter().ConvertFromString(name);}
- internal MainView():this((session,modelName,demo,token)=>Task.Run(()=>session.Run(modelName,demo,token))) {physicalKeys=true;}
- internal MainView(Func<Session,string,bool,CancellationToken,Task> runner){
+ internal MainView():this((session,modelName,demo,token)=>Task.Run(()=>session.Run(modelName,demo,token)),()=>File.Exists(Keys.FileName)) {physicalKeys=true;}
+ internal MainView(Func<Session,string,bool,CancellationToken,Task> runner,Func<bool> hasKey=null){
+  keyAvailable=hasKey??(()=>false);
   execute=runner;
   using(var stream=Assembly.GetExecutingAssembly().GetManifestResourceStream("Window.xaml"))w=(Window)XamlReader.Load(stream);
   question=Label("Question");answer=Label("Answer");state=Label("Status");info=Label("Info");timer=Label("Timer");source=Label("Source");qTitle=Label("QuestionTitle");
   qs=Find<ScrollViewer>("QScroll");ans=Find<ScrollViewer>("AScroll");
   pause=Btn("Pause");start=Btn("Start");test=Btn("Test");model=Btn("Model");dot=Find<Ellipse>("Dot");meter=Find<Border>("Meter");
   result=Label("Result");Btn("Filter").Click+=(o,e)=>FilterMode(!allQuestions);
-  DetailMode(false);Btn("Detail").Click+=(o,e)=>DetailMode(!expanded);
+  Btn("Detail").Click+=(o,e)=>DetailMode(!expanded);
   SetupVoice();
-  info.Text=note;answer.Text=placeholder;answer.Foreground=Color("#B8C9DF");
-  if(!File.Exists(Keys.FileName)){info.Text="Ключ API не найден в профиле Windows. Сначала выполните настройку ключа.";info.Foreground=Color("#FFB9A6");}
+  ApplyLanguage();
+  Btn("Language").Click+=(o,e)=>{
+   if(mode!=Mode.Idle)return;
+   english=!english;
+   ApplyLanguage();
+  };
   Find<Grid>("DragBar").MouseLeftButtonDown+=(o,e)=>{
    if(e.ChangedButton==MouseButton.Left&&e.LeftButton==MouseButtonState.Pressed&&!e.Handled)w.DragMove();
   };
   Btn("Exit").Click+=(o,e)=>w.Close();
   Btn("Min").Click+=(o,e)=>w.WindowState=WindowState.Minimized;
-  Btn("Pin").Click+=(o,e)=>{w.Topmost=!w.Topmost;Btn("Pin").Content=w.Topmost?"Поверх окон  ✓":"Поверх окон";Btn("Pin").Foreground=Color(w.Topmost?"#77E4C6":"#ADBDCF");};
+  Btn("Pin").Click+=(o,e)=>{w.Topmost=!w.Topmost;PinCaption();Btn("Pin").Foreground=Color(w.Topmost?"#77E4C6":"#ADBDCF");};
   Btn("Smaller").Click+=(o,e)=>answer.FontSize=Math.Max(16,answer.FontSize-2);
   Btn("Larger").Click+=(o,e)=>answer.FontSize=Math.Min(38,answer.FontSize+2);
-  Btn("Clear").Click+=(o,e)=>{savedQ=savedA=null;Blank(mode!=Mode.Idle);if(mode==Mode.Paused)answer.Text="Пауза. Звук не передаётся.";};
+  Btn("Clear").Click+=(o,e)=>{savedQ=savedA=null;Blank(mode!=Mode.Idle);if(mode==Mode.Paused)answer.Text=PausedText;};
   model.Click+=(o,e)=>{isMini=!isMini;model.Content=isMini?"GPT Realtime 2.1 Mini  ⇄":"GPT Realtime 2.1  ⇄";};
   start.Click+=(o,e)=>{if(mode!=Mode.Idle)Stop();else Begin(false);};
   pause.Click+=(o,e)=>TogglePause();
@@ -93,9 +96,9 @@ internal sealed partial class MainView{
   tick.Interval=TimeSpan.FromMilliseconds(90);tick.Tick+=(o,e)=>Refresh();
  }
  void Blank(bool active){
-  hasAnswer=false;question.Text=isTest&&active?Session.TestQuestion:"Здесь появится суть вопроса собеседника";
-  qTitle.Text=active&&isTest?"ТЕСТОВЫЙ ВОПРОС":"ВОПРОС";
-  answer.Text=active?(isTest?"Проверяю голосовой запрос и текстовый ответ…":(allQuestions?"Жду вопроса из Zoom…":"Жду технического вопроса…")):placeholder;
+  hasAnswer=false;question.Text=isTest&&active?(english?Session.EnglishTestQuestion:Session.TestQuestion):L("Здесь появится суть вопроса собеседника","The question summary will appear here");
+  qTitle.Text=active&&isTest?L("ТЕСТОВЫЙ ВОПРОС","TEST QUESTION"):L("ВОПРОС","QUESTION");
+  answer.Text=active?(isTest?L("Проверяю голосовой запрос и текстовый ответ…","Testing voice input and text output…"):(allQuestions?L("Жду вопроса из Zoom…","Waiting for a question from Zoom…"):L("Жду технического вопроса…","Waiting for a technical question…"))):Placeholder;
   answer.Foreground=Color("#B8C9DF");qs.ScrollToTop();ans.ScrollToTop();
  }
  void Refresh(){
@@ -104,7 +107,7 @@ internal sealed partial class MainView{
   if(p>12)signal.Restart();
   meter.Width=Math.Max(meter.Width*.62,Math.Min(92,p<13?0:92*Math.Sqrt(p/15000.0)));
   if(!isTest&&signal.IsRunning){
-   source.Text=signal.Elapsed.TotalSeconds>15?"Нет звука Zoom":ZoomLabel;
+   source.Text=signal.Elapsed.TotalSeconds>15?L("Нет звука Zoom","No Zoom audio"):ZoomLabel;
   }
  }
  void Status(string text,string color){state.Text=text;dot.Fill=Color(color);}
@@ -117,19 +120,19 @@ internal sealed partial class MainView{
   }
   return 0;
  }
- static string Explain(Exception ex){
-  if(ex is Failure||ex is RetryableFailure)return ex.Message;
+ string Explain(Exception ex){
+  if(ex is Failure||ex is RetryableFailure)return Message(ex.Message);
   int status=HttpStatus(ex);
-  if(status==401)return "OpenAI отклонил ключ (401). Проверьте API-ключ выбранного проекта.";
-  if(status==403)return "OpenAI отказал в доступе (403). Проверьте права проекта и доступ к модели.";
-  if(status==429)return "Лимит запросов OpenAI (429). Проверьте квоту и повторите позже.";
-  if(status!=0)return "Ошибка подключения к OpenAI (HTTP "+status+"). Проверьте доступ к Realtime.";
-  if(ex is CryptographicException)return "Ключ зашифрован для другого профиля Windows или повреждён. Сохраните его заново.";
-  if(ex is COMException)return "Windows не подключила звук ("+ex.HResult.ToString("X")+"). Перезапустите Zoom и повторите.";
-  if(ex is System.Net.WebSockets.WebSocketException)return "Не удалось удержать связь с OpenAI. Проверьте сеть и доступ к Realtime, затем запустите снова.";
-  if(ex is TimeoutException)return "Нет ответа от звуковой службы Windows. Запустите Zoom и повторите.";
-  if(ex is IOException)return "Передача прервалась. Проверьте Zoom и подключение к сети.";
-  return "Не удалось завершить сеанс. "+ex.GetType().Name+" ("+ex.HResult.ToString("X")+").";
+  if(status==401)return L("OpenAI отклонил ключ (401). Проверьте API-ключ выбранного проекта.","OpenAI rejected the key (401). Check the API key for this project.");
+  if(status==403)return L("OpenAI отказал в доступе (403). Проверьте права проекта и доступ к модели.","OpenAI denied access (403). Check project permissions and model access.");
+  if(status==429)return L("Лимит запросов OpenAI (429). Проверьте квоту и повторите позже.","OpenAI rate limit reached (429). Check your quota and try again later.");
+  if(status!=0)return string.Format(L("Ошибка подключения к OpenAI (HTTP {0}). Проверьте доступ к Realtime.","OpenAI connection failed (HTTP {0}). Check your Realtime access."),status);
+  if(ex is CryptographicException)return L("Ключ зашифрован для другого профиля Windows или повреждён. Сохраните его заново.","This key is damaged or belongs to another Windows profile. Set up the key again.");
+  if(ex is COMException)return string.Format(L("Windows не подключила звук ({0}). Перезапустите Zoom и повторите.","Windows could not connect audio ({0}). Restart Zoom and try again."),ex.HResult.ToString("X"));
+  if(ex is System.Net.WebSockets.WebSocketException)return L("Не удалось удержать связь с OpenAI. Проверьте сеть и доступ к Realtime, затем запустите снова.","Lost the OpenAI connection. Check the network and Realtime access, then restart.");
+  if(ex is TimeoutException)return L("Нет ответа от звуковой службы Windows. Запустите Zoom и повторите.","The Windows audio service did not respond. Start Zoom and try again.");
+  if(ex is IOException)return L("Передача прервалась. Проверьте Zoom и подключение к сети.","Transmission interrupted. Check Zoom and your network.");
+  return L("Не удалось завершить сеанс. ","Session could not finish. ")+ex.GetType().Name+" ("+ex.HResult.ToString("X")+").";
  }
  // One meeting can contain multiple connections. Only the dispatcher mutates its state.
  enum Mode { Idle, Running, Pausing, Paused, Stopping }
@@ -158,15 +161,16 @@ internal sealed partial class MainView{
  void Controls(){
   bool idle=mode==Mode.Idle, paused=mode==Mode.Paused;
   VoiceControls();
+  Btn("Language").IsEnabled=idle;
   model.IsEnabled=test.IsEnabled=idle;
   start.IsEnabled=mode!=Mode.Stopping;
-  start.Content=idle?"Начать Zoom":"Стоп  ·  Esc";
+  start.Content=idle?L("Начать Zoom","Start Zoom"):L("Стоп  ·  Esc","Stop  ·  Esc");
   start.Background=Color(idle?"#6FE4C1":"#FFBFA9");
   pause.IsEnabled=paused||mode==Mode.Running;
-  pause.Content=(paused?"Продолжить":"Пауза")+((globalKey||idle)?"  ·  F2":"");
+  pause.Content=(paused?L("Продолжить","Resume"):L("Пауза","Pause"))+((globalKey||idle)?"  ·  F2":"");
   pause.Background=Color(paused?"#6FE4C1":"#473A2B");
   pause.Foreground=Color(paused?"#08261F":"#FFE1A4");
-  pause.ToolTip=idle?"Пауза станет доступна после запуска":(globalKey?"F2 работает и при активном окне Zoom.":"F2 доступна только в окне помощника.");
+  pause.ToolTip=idle?L("Пауза станет доступна после запуска","Pause is available after you start."):(globalKey?L("F2 работает и при активном окне Zoom.","F2 also works while Zoom has focus."):L("F2 доступна только в окне помощника.","F2 only works in the assistant window."));
  }
  void TogglePause(){
   if(mode==Mode.Paused){Begin(isTest,true);return;}
@@ -174,7 +178,7 @@ internal sealed partial class MainView{
   mode=Mode.Pausing;
   DetachVoice();
   active=null;
-  Freeze();Restore();Controls();Status("Включаю паузу","#FAB879");
+  Freeze();Restore();Controls();Status(L("Включаю паузу","Pausing"),"#FAB879");
   current.Cancel();
  }
  void Freeze(){
@@ -185,18 +189,18 @@ internal sealed partial class MainView{
   hasAnswer=true;question.Text=savedQ;answer.Text=savedA;answer.Foreground=Brushes.White;
  }
  void Paused(string reason){
-  result.Text="Получено ответов — "+count+". Передача звука остановлена.";
+  result.Text=string.Format(L("Получено ответов — {0}. Передача звука остановлена.","Answers received: {0}. Audio transmission stopped."),count);
   mode=Mode.Paused;Freeze();Restore();Controls();
-  Status("Пауза","#FFD48D");source.Text="Захват выключен";
-  if(!hasAnswer)answer.Text="Пауза. Звук не передаётся.";
+  Status(L("Пауза","Paused"),"#FFD48D");source.Text=L("Захват выключен","Capture off");
+  if(!hasAnswer)answer.Text=PausedText;
   info.Foreground=Color("#FFD69C");
-  info.Text=reason??(isTest?"Продолжить — заново воспроизвести синтетический вопрос. Звук Zoom не используется.":
-    "Чтобы вернуться к встрече, нажмите «Продолжить». Последние технические ответы сохранены в памяти.");
+  info.Text=reason??(isTest?L("Продолжить — заново воспроизвести синтетический вопрос. Звук Zoom не используется.","Resume replays the synthetic question from the beginning. Zoom audio is not used."):
+    L("Чтобы вернуться к встрече, нажмите «Продолжить». Последние технические ответы сохранены в памяти.","Click Resume to rejoin. Recent answers are kept in memory."));
  }
  void Stop(){
   if(mode==Mode.Idle||mode==Mode.Stopping)return;
   active=null;mode=Mode.Stopping;DetachVoice();Shortcut(false);Freeze();Restore();Controls();
-  Status("Останавливаю","#FAB879");
+  Status(L("Останавливаю","Stopping"),"#FAB879");
   if(current!=null)current.Cancel();else Finish(null,false);
  }
  DispatcherOperation OnUI(Session part,Action action){
@@ -209,15 +213,15 @@ internal sealed partial class MainView{
   DetachVoice();voiceMode=VoiceMode.Off;
   Freeze();Shortcut(false);recent.Clear();Restore();mode=Mode.Idle;Controls();
   if(failure!=null){
-   Status("Ошибка","#FF967B");info.Text=failure;info.Foreground=Color("#FFB9A6");
-   if(!hasAnswer){answer.Text=failure;question.Text="Подключение остановлено";}
+   Status(L("Ошибка","Error"),"#FF967B");info.Text=failure;info.Foreground=Color("#FFB9A6");
+   if(!hasAnswer){answer.Text=failure;question.Text=L("Подключение остановлено","Connection stopped");}
   }else{
-   Status(passed?"Тест пройден":"Остановлено",passed?"#6FE4C1":"#8EA6C0");
+   Status(passed?L("Тест пройден","Test passed"):L("Остановлено","Stopped"),passed?"#6FE4C1":"#8EA6C0");
    if(!hasAnswer)Blank(false);
-   info.Text=note;info.Foreground=Color("#A8BBD1");
+   info.Text=Notice;info.Foreground=Color("#A8BBD1");
   }
-  source.Text=passed?"Звук Zoom не передавался":"Ответов за сеанс — "+count;
-  result.Text=passed?"Тест GPT завершён.":"Прослушивание остановлено. Ответов — "+count+".";
+  source.Text=passed?L("Звук Zoom не передавался","No Zoom audio sent"):L("Ответов за сеанс — ","Session answers: ")+count;
+  result.Text=passed?L("Тест GPT завершён.","GPT test complete."):L("Прослушивание остановлено. Ответов — ","Listening stopped. Answers: ")+count+".";
   savedQ=savedA=null;
  }
  static bool Transient(Exception e){
@@ -228,12 +232,13 @@ internal sealed partial class MainView{
   if(ws!=null)return ws.WebSocketErrorCode!=System.Net.WebSockets.WebSocketError.NotAWebSocket;
   return e is TimeoutException || e is RetryableFailure || e.GetType()==typeof(IOException);
  }
+ static readonly string[] englishOpenings={"Direct answer:","I would say:","I'd say:"};
  static readonly string[] openings={"Прямой ответ:","Я бы сказал так:"};
  // Text callbacks contain cumulative drafts. Hold only a possible opening,
  // then render the body without modifying the model's conversation history.
- static string DisplayBody(string raw,bool final){
+ string DisplayBody(string raw,bool final){
   if(string.IsNullOrEmpty(raw))return raw;
-  foreach(var opening in openings){
+  foreach(var opening in english?englishOpenings:openings){
    if(!final&&opening.StartsWith(raw,StringComparison.OrdinalIgnoreCase))return null;
    if(raw.Length<=opening.Length||!raw.StartsWith(opening,StringComparison.OrdinalIgnoreCase)
     ||!char.IsWhiteSpace(raw[opening.Length]))continue;
@@ -269,29 +274,29 @@ internal sealed partial class MainView{
   else Restore();
   peak=0;meter.Width=0;Shortcut(true);Controls();
   var chosen=isMini?mini:primary;
-  source.Text=demo?"Синтез речи  ·  без Zoom":ZoomLabel;
-  info.Text=demo?"Тест использует синтетическую речь и API-кредиты. Звук из Zoom не захватывается.":note;
+  source.Text=demo?L("Синтез речи  ·  без Zoom","Synthetic speech  ·  No Zoom"):ZoomLabel;
+  info.Text=demo?L("Тест использует синтетическую речь и API-кредиты. Звук из Zoom не захватывается.","The test uses synthetic speech and API credits. Zoom audio is not captured."):Notice;
   info.Foreground=Color("#A8BBD1");
-  Status("Подготовка","#FAB879");clock.Start();signal.Restart();tick.Start();
+  Status(L("Подготовка","Preparing"),"#FAB879");clock.Start();signal.Restart();tick.Start();
   string failure=null,retryFailure=null;
   int retries=0;
   try{
    while(!run.IsCancellationRequested){
-    var session=new Session();active=session;
+    var session=new Session{English=english};active=session;
     if(!demo)AttachVoice(session);
-    result.Text="Подключение к GPT…";
+    result.Text=ConnectingText;
     session.AllQuestions=()=>allQuestions;
     session.Expanded=()=>expanded;
-    session.Outcome=detail=>OnUI(session,()=>result.Text=detail);
+    session.Outcome=detail=>OnUI(session,()=>result.Text=Message(detail));
     if(!demo&&recent.Count>0)session.Prior=new System.Web.Script.Serialization.JavaScriptSerializer().Serialize(recent.ToArray());
     session.State=s=>OnUI(session,()=>{
-     if(s=="Слышу речь")result.Text="GPT обнаружил речь. Сделайте паузу после вопроса.";
-     else if(s=="Обрабатываю")result.Text="Конец реплики обнаружен. Жду ответ GPT…";
+     if(s=="Слышу речь")result.Text=L("GPT обнаружил речь. Сделайте паузу после вопроса.","GPT detected speech. Pause after your question.");
+     else if(s=="Обрабатываю")result.Text=L("Конец реплики обнаружен. Жду ответ GPT…","End of speech detected. Waiting for GPT…");
      else if(s=="Слушаю Zoom"){
       if(!demo&&!voiceReady){voiceReady=true;ActivateVoice();}
-      if(result.Text=="Подключение к GPT…")result.Text="Подключено. Индикатор справа показывает уровень звука Zoom.";
+      if(result.Text==ConnectingText)result.Text=L("Подключено. Индикатор справа показывает уровень звука Zoom.","Connected. The meter on the right shows the Zoom audio level.");
      }
-     Status(s,s.Contains("Подключ")||s.Contains("Готовлю")?"#FAB879":"#6FE4C1");
+     Status(Message(s),s.Contains("Подключ")||s.Contains("Готовлю")?"#FAB879":"#6FE4C1");
     });
     session.Level=level=>OnUI(session,()=>peak=Math.Max(peak,level));
     DispatcherOperation lastFinal=null;
@@ -313,10 +318,10 @@ internal sealed partial class MainView{
     if(retries>=4){retryFailure=Explain(error);break;}
     if(!run.IsCancellationRequested){
      Restore();signal.Stop();peak=0;meter.Width=0;
-     source.Text="Захват выключен";
-     result.Text="Связь прервалась. После подключения повторите последний вопрос, если ответа нет.";
+     source.Text=L("Захват выключен","Capture off");
+     result.Text=L("Связь прервалась. После подключения повторите последний вопрос, если ответа нет.","Connection lost. Once reconnected, repeat the last question if you did not get an answer.");
      int seconds=1<<retries++;
-     Status("Повтор через "+seconds+" с  ·  "+retries+"/4","#FFD48D");
+     Status(string.Format(L("Повтор через {0} с  ·  {1}/4","Retry in {0} s  ·  {1}/4"),seconds,retries),"#FFD48D");
      await Task.Delay(seconds*1000,run.Token);
      if(run.IsCancellationRequested)break;
      signal.Restart();source.Text=ZoomLabel;
@@ -330,7 +335,7 @@ internal sealed partial class MainView{
    current=null;run.Dispose();
    if(!closed){
     if(mode==Mode.Pausing)Paused(null);
-    else if(retryFailure!=null&&mode==Mode.Running)Paused(retryFailure+" Для повтора нажмите «Продолжить».");
+    else if(retryFailure!=null&&mode==Mode.Running)Paused(retryFailure+L(" Для повтора нажмите «Продолжить»."," Click Resume to try again."));
     else Finish(failure,passed);
    }
   }
@@ -338,6 +343,15 @@ internal sealed partial class MainView{
 
 }
 internal static class EntryPoint {
+ internal static bool DefaultEnglish {
+  get {
+#if ENGLISH
+   return true;
+#else
+   return false;
+#endif
+  }
+ }
  [STAThread] public static int Main(string[] args){
   try{
    var app=new Application();var view=new MainView();if(args.Contains("--all"))view.UseAll();
@@ -353,15 +367,9 @@ internal static class EntryPoint {
    return app.Run(view.Window);
   }catch(Exception e){
    if(args.Length>0){Console.Error.WriteLine(e);return 1;}
-   MessageBox.Show("Не удалось запустить приложение. "+e.GetType().Name+" "+e.HResult.ToString("X"),"Interview Assistant");
+   MessageBox.Show((DefaultEnglish?"Could not start the application. ":"Не удалось запустить приложение. ")+e.GetType().Name+" "+e.HResult.ToString("X"),"Interview Assistant");
    return 1;
   }
  }
 }
 }
-
-
-
-
-
-
