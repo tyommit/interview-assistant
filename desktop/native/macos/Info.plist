@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>CFBundleInfoDictionaryVersion</key>
+    <string>6.0</string>
+    <key>CFBundlePackageType</key>
+    <string>APPL</string>
+    <key>CFBundleIdentifier</key>
+    <string>com.tyommit.interviewassistant</string>
+    <key>CFBundleExecutable</key>
+    <string>InterviewAssistant</string>
+    <key>CFBundleName</key>
+    <string>Interview Assistant</string>
+    <key>CFBundleDisplayName</key>
+    <string>Interview Assistant</string>
+    <key>CFBundleShortVersionString</key>
+    <string>1.5.0</string>
+    <key>CFBundleVersion</key>
+    <string>1.5.0</string>
+    <key>CFBundleGetInfoString</key>
+    <string>Interview Assistant 1.5.0 Preview</string>
+    <key>LSMinimumSystemVersion</key>
+    <string>15.0</string>
+    <key>NSHighResolutionCapable</key>
+    <true/>
+    <key>NSScreenCaptureUsageDescription</key>
+    <string>Only Zoom audio is sent to OpenAI for suggestions. No video is collected. Для подсказок в OpenAI передаётся только звук Zoom. Видео не захватывается.</string>
+    <key>NSAudioCaptureUsageDescription</key>
+    <string>During a session, Zoom audio is sent to OpenAI for suggestions. Во время сеанса звук Zoom передаётся в OpenAI для подсказок.</string>
+    <key>NSMicrophoneUsageDescription</key>
+    <string>If you enable voice repeat, your microphone audio is sent to OpenAI. При включённом голосовом повторе звук с микрофона передаётся в OpenAI.</string>
+</dict>
+</plist>

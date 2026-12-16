@@ -88,18 +88,32 @@ def tone(name, binary, hz):
     def feed(pipe):
         try:
             while True:
-                pipe.write(chunk)
-        except (BrokenPipeError, ValueError):
+                pending = memoryview(chunk)
+                while pending:
+                    pending = pending[pipe.write(pending):]
+        except BrokenPipeError:
             pass
 
-    with process(args, stdin=subprocess.PIPE) as playback:
+    # Deliberately killing playback must not flush buffered tone bytes to
+    # a dead reader when Popen.__exit__ closes stdin (notably on ARM64).
+    with process(args, stdin=subprocess.PIPE, bufsize=0) as playback:
         writer = threading.Thread(target=feed, args=(playback.stdin,), daemon=True)
         writer.start()
-        wait_for(playback, lambda: name in nodes())
-        yield playback
+        try:
+            wait_for(playback, lambda: name in nodes())
+            yield playback
+        finally:
+            playback.kill()
+            writer.join(timeout=2)
+            assert not writer.is_alive()
 
 
 def read_pcm(proc):
+    if not select.select([proc.stderr], [], [], 8)[0]:
+        raise TimeoutError("No capture readiness signal")
+    signal = proc.stderr.readline()
+    if signal != b"IA_READY\n":
+        raise RuntimeError(f"Missing readiness signal, capture status {proc.poll()}")
     end = time.monotonic() + 8
     pcm = bytearray()
     while len(pcm) < 36000:
@@ -122,25 +136,30 @@ def power(samples, hz):
 
 def check():
     for lang in ("en", "ru"):
-        data = subprocess.check_output(HELPER + ["test", lang], timeout=6)
+        demo = subprocess.run(HELPER + ["test", lang], timeout=6, capture_output=True, check=True)
+        assert not demo.stderr
+        data = demo.stdout
         assert not data.startswith((b"RIFF", b".snd"))
         assert 48000 < len(data) < 480000 and len(data) % 2 == 0 and any(data)
     with tone("other-player", "browser", 1200):
         for mode, code in (("zoom", 2), ("mic", 5)):
             result = subprocess.run(HELPER + [mode], capture_output=True, timeout=6)
             assert (result.returncode, len(result.stdout)) == (code, 0), (mode, result.returncode)
+            assert not result.stderr
         with tone("simulated-zoom", "zoom", 800) as zoom:
-            with process(HELPER + ["zoom"], stdout=subprocess.PIPE) as capture:
+            with process(HELPER + ["zoom"], stdout=subprocess.PIPE, stderr=subprocess.PIPE) as capture:
                 samples = read_pcm(capture)
                 wanted, other = power(samples, 800), power(samples, 1200)
                 assert wanted > 500 and other < wanted / 10, (wanted, other)
                 capture.stdout.close()
                 assert capture.wait(timeout=4) == 0
+                assert not capture.stderr.read()
             wait_for(zoom, lambda: not any(n.startswith("ia-") for n in nodes()))
-            with process(HELPER + ["zoom"], stdout=subprocess.PIPE) as capture:
+            with process(HELPER + ["zoom"], stdout=subprocess.PIPE, stderr=subprocess.PIPE) as capture:
                 read_pcm(capture)
                 zoom.kill()
-                rest, _ = capture.communicate(timeout=5)
+                rest, extra = capture.communicate(timeout=5)
+                assert not extra
                 assert capture.returncode == 2 and len(rest) < 48000, capture.returncode
 
 

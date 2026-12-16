@@ -11,6 +11,7 @@ internal interface IMicInput : IDisposable {
  void Read(Action<byte[]> receive,CancellationToken ct);
 }
 
+#if !PORTABLE_DESKTOP
 [ComImport,Guid("A95664D2-9614-4F35-A746-DE8DB63617E6"),InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
 interface IMMDeviceEnumerator {
  void EnumAudioEndpoints();
@@ -58,6 +59,7 @@ internal sealed class Microphone : IMicInput {
  public void Dispose(){stream.Dispose();}
 }
 
+#endif
 internal sealed class MicPhrase : IDisposable {
  const int BytesPerMs=48,Frame=20*BytesPerMs,MinFrames=8,Threshold=220;
  const int MinRun=3,WordGap=200*BytesPerMs;
@@ -175,6 +177,7 @@ internal sealed class MicPhrase : IDisposable {
  }
 }
 
+#if !PORTABLE_DESKTOP
 [ComImport, Guid("1CB9AD4C-DBFA-4c32-B178-C2F568A703B2"),InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
 interface IAudioClient {
  void Initialize(int share, uint flags, long duration, long period, IntPtr fmt, IntPtr session);
@@ -337,6 +340,9 @@ static class Audio {
    Release(client);client=null;
   }
  }
+#else
+static class Audio {
+#endif
  internal static int Peak(byte[] b){
   int peak=0;
   for(int i=0;i+1<b.Length;i+=2)peak=Math.Max(peak,Math.Abs((int)BitConverter.ToInt16(b,i)));

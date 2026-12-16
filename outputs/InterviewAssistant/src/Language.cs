@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 
 namespace Interview {
+#if !PORTABLE_DESKTOP
 internal sealed partial class MainView {
  bool english=EntryPoint.DefaultEnglish;
  readonly Func<bool> keyAvailable;
@@ -55,6 +56,35 @@ internal sealed partial class MainView {
   else qTitle.Text=isTest?L("ТЕСТОВЫЙ ВОПРОС","TEST QUESTION"):L("ВОПРОС","QUESTION");
  }
 
+ string Message(string original){return SessionMessages.Translate(original,english);}
+}
+#endif
+
+internal static class SessionMessages {
+ static readonly string[] englishOpenings={"Direct answer:","I would say:","I'd say:"};
+ static readonly string[] openings={"Прямой ответ:","Я бы сказал так:"};
+ // Text callbacks contain cumulative drafts. Hold only a possible opening,
+ // then render the body without modifying the model's conversation history.
+ internal static string DisplayBody(string raw,bool final,bool english){
+  if(string.IsNullOrEmpty(raw))return raw;
+  foreach(var opening in english?englishOpenings:openings){
+   if(!final&&opening.StartsWith(raw,StringComparison.OrdinalIgnoreCase))return null;
+   if(raw.Length<=opening.Length||!raw.StartsWith(opening,StringComparison.OrdinalIgnoreCase)
+    ||!char.IsWhiteSpace(raw[opening.Length]))continue;
+   // Remove one separator or the label's own line, never an identifier or code indentation.
+   int i=opening.Length;
+   while(i<raw.Length&&(raw[i]==' '||raw[i]=='\t'))i++;
+   int start=opening.Length+1;
+   if(i<raw.Length&&(raw[i]=='\r'||raw[i]=='\n')){
+    start=i+1;
+    if(raw[i]=='\r'&&start<raw.Length&&raw[start]=='\n')start++;
+   }
+   var body=raw.Substring(start);
+   return string.IsNullOrWhiteSpace(body)?(final?raw:null):body;
+  }
+  return raw;
+ }
+
  // Translate only messages owned by the program, after the original state
  // has driven the session logic. Never run model answers through this table.
  static readonly Dictionary<string,string> messages=new Dictionary<string,string>(StringComparer.Ordinal){
@@ -104,7 +134,7 @@ internal sealed partial class MainView {
   {"Нет подтверждения сеанса от OpenAI.","OpenAI did not confirm the session."},
   {"Текстовый режим не подтверждён.","Text mode was not confirmed."}
  };
- string Message(string original){
+ internal static string Translate(string original,bool english){
   if(!english||string.IsNullOrEmpty(original))return original;
   string translated;
   if(messages.TryGetValue(original,out translated))return translated;

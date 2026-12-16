@@ -146,10 +146,16 @@ def ports(graph, node, direction):
 
 def require_node(graph, expected, code):
     # Global IDs can be recycled immediately after a node disappears.
+    identity = ("media.class", "node.name", "node.autoconnect", "node.virtual",
+                "application.process.binary", "application.name", "device.api")
+    previous = props(expected)
     for node in objects(graph, "Node"):
-        if (node["id"] == expected["id"]
-                and props(node)["object.serial"] == props(expected)["object.serial"]):
-            return
+        if node["id"] == expected["id"]:
+            current = props(node)
+            if (current["object.serial"] == previous["object.serial"]
+                    and all(current.get(k) == previous.get(k) for k in identity)):
+                return
+            break
     raise SystemExit(code)
 
 
@@ -233,6 +239,7 @@ def relay(proc, target, recorder, expected, mode):
         poll.register(1, 0)  # POLLERR even when no audio is available
         poll.register(monitor, select.POLLIN)
         deadline = time.monotonic() + 4
+        announced = False
         while os.getppid() == PARENT:
             ready = dict(poll.poll(200))
             if 1 in ready:
@@ -252,6 +259,9 @@ def relay(proc, target, recorder, expected, mode):
                         else:
                             graph.pop(item["id"], None)
                     verify(graph.values(), target, recorder, expected, mode)
+                if graph and not updates.pending and not announced:
+                    os.write(2, b"IA_READY\n")
+                    announced = True
                     poll.register(sound, select.POLLIN)
                 continue
             if sound in ready and not updates.pending:

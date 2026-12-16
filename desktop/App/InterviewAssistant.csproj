@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <DefineConstants>$(DefineConstants);PORTABLE_DESKTOP</DefineConstants>
+    <Version>1.5.0-preview</Version>
+    <RootNamespace>Interview</RootNamespace>
+    <WindowsSource>../../outputs/InterviewAssistant/src</WindowsSource>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Avalonia.Desktop" Version="11.3.23" />
+    <PackageReference Include="Avalonia.Themes.Fluent" Version="11.3.23" />
+    <PackageReference Include="Avalonia.Fonts.Inter" Version="11.3.23" />
+    <InternalsVisibleTo Include="DesktopTests" />
+    <Compile Include="$(WindowsSource)/Audio.cs;$(WindowsSource)/Realtime.cs;$(WindowsSource)/Session.cs;$(WindowsSource)/VoiceRepeat.cs;$(WindowsSource)/Language.cs" Link="Shared/%(Filename)%(Extension)" />
+    <None Include="../native/linux/ia-audio.py" Link="ia-audio.py" CopyToOutputDirectory="PreserveNewest" Condition="$([MSBuild]::IsOSPlatform('Linux')) Or $(RuntimeIdentifier.StartsWith('linux-'))" />
+  </ItemGroup>
+</Project>

@@ -7,13 +7,18 @@ using System.Collections.Generic;
 using System.Collections.Concurrent;
 using System.Threading;
 using System.Threading.Tasks;
+#if PORTABLE_DESKTOP
+using JavaScriptSerializer=Interview.WireJson;
+#else
 using System.Web.Script.Serialization;
 using System.Security.Cryptography;
+#endif
 using System.Diagnostics;
 
 namespace Interview {
 internal sealed class Failure:Exception {internal Failure(string reason):base(reason){}}
 internal sealed class RetryableFailure:IOException {internal RetryableFailure(string reason):base(reason){}}
+#if !PORTABLE_DESKTOP
 internal static class Keys {
  internal static string FileName {get{return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"InterviewAssistant","openai.dpapi");}}
  internal static void Authenticate(ClientWebSocket socket){
@@ -23,6 +28,7 @@ internal static class Keys {
   finally{Array.Clear(raw,0,raw.Length);}
  }
 }
+#endif
 internal class SpeechGate {
  // Drop digital silence after VAD has received enough padding. Hold a short pre-roll.
  const int Block=1920;
@@ -568,11 +574,20 @@ If history already answers the same question and there is no new aspect, return 
    repeats.RestoreLast(id);
   }
  }
+#if PORTABLE_DESKTOP
+ internal async Task Open(string model,CancellationToken ct,string prior,string apiKey){
+#else
  internal async Task Open(string model,CancellationToken ct,string prior=""){
+#endif
   if(model!="gpt-realtime-2.1" && model!="gpt-realtime-2.1-mini")throw new ArgumentException();
-  ServicePointManager.SecurityProtocol=SecurityProtocolType.Tls12;
   var client=(ClientWebSocket)ws;
-  Keys.Authenticate(client); client.Options.KeepAliveInterval=TimeSpan.FromSeconds(15);
+#if PORTABLE_DESKTOP
+  client.Options.SetRequestHeader("Authorization","Bearer "+apiKey);
+#else
+  ServicePointManager.SecurityProtocol=SecurityProtocolType.Tls12;
+  Keys.Authenticate(client);
+#endif
+  client.Options.KeepAliveInterval=TimeSpan.FromSeconds(15);
   using(var deadline=CancellationTokenSource.CreateLinkedTokenSource(ct)){
    deadline.CancelAfter(20000);
    try{

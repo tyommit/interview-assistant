@@ -6,7 +6,11 @@ using System.Net.WebSockets;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
+#if PORTABLE_DESKTOP
+using JavaScriptSerializer=Interview.WireJson;
+#else
 using System.Web.Script.Serialization;
+#endif
 using Interview;
 using Json=System.Collections.Generic.Dictionary<string,object>;
 

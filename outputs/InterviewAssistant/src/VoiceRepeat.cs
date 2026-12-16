@@ -3,8 +3,10 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Threading;
 using System.Threading.Tasks;
+#if !PORTABLE_DESKTOP
 using System.Windows.Input;
 using System.Windows.Controls;
+#endif
 using System.Runtime.InteropServices;
 
 namespace Interview {
@@ -118,6 +120,11 @@ internal sealed class VoiceRepeat {
      if(cmd.Released||!cmd.Down()){released=true;return false;}
      return true;
     };
+#if PORTABLE_DESKTOP
+    var microphone=input as Microphone;
+    if(microphone!=null)microphone.WaitReady(ct,()=>selected==cmd&&watch.ElapsedMilliseconds<8000&&
+     (auto?window()==id:keepRecording()));
+#endif
     if(selected!=cmd || (auto?window()!=id:!keepRecording()))return;
     Feedback(cmd,auto?"Слушаю один повтор":"Говорите, затем отпустите F3",true);
     Action<byte[]> receive=packet=>{
@@ -204,6 +211,7 @@ internal sealed class VoiceRepeat {
  }
 }
 
+#if !PORTABLE_DESKTOP
 // RegisterHotKey reports a press only. While the user has selected global F3
 // in a live session, WM_INPUT supplies the missing release edge. This path can
 // only stop an existing hold. It never starts a recording or stores key data.
@@ -353,4 +361,5 @@ internal sealed partial class MainView {
   button.Foreground=Color(selected?"#8AF3D6":"#C4D3E1");
  }
 }
+#endif
 }

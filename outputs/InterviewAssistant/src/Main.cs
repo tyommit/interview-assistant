@@ -232,32 +232,9 @@ internal sealed partial class MainView{
   if(ws!=null)return ws.WebSocketErrorCode!=System.Net.WebSockets.WebSocketError.NotAWebSocket;
   return e is TimeoutException || e is RetryableFailure || e.GetType()==typeof(IOException);
  }
- static readonly string[] englishOpenings={"Direct answer:","I would say:","I'd say:"};
- static readonly string[] openings={"Прямой ответ:","Я бы сказал так:"};
- // Text callbacks contain cumulative drafts. Hold only a possible opening,
- // then render the body without modifying the model's conversation history.
- string DisplayBody(string raw,bool final){
-  if(string.IsNullOrEmpty(raw))return raw;
-  foreach(var opening in english?englishOpenings:openings){
-   if(!final&&opening.StartsWith(raw,StringComparison.OrdinalIgnoreCase))return null;
-   if(raw.Length<=opening.Length||!raw.StartsWith(opening,StringComparison.OrdinalIgnoreCase)
-    ||!char.IsWhiteSpace(raw[opening.Length]))continue;
-   // Remove one separator or the label's own line, never an identifier or code indentation.
-   int i=opening.Length;
-   while(i<raw.Length&&(raw[i]==' '||raw[i]=='\t'))i++;
-   int start=opening.Length+1;
-   if(i<raw.Length&&(raw[i]=='\r'||raw[i]=='\n')){
-    start=i+1;
-    if(raw[i]=='\r'&&start<raw.Length&&raw[start]=='\n')start++;
-   }
-   var body=raw.Substring(start);
-   return string.IsNullOrWhiteSpace(body)?(final?raw:null):body;
-  }
-  return raw;
- }
  void Display(string q,string a,bool final){
   if(!final && string.IsNullOrEmpty(q) && string.IsNullOrEmpty(a)){Restore();return;}
-  var shown=DisplayBody(a,final);
+  var shown=SessionMessages.DisplayBody(a,final,english);
   if(!final&&string.IsNullOrEmpty(shown))return;
   if(!hasAnswer||question.Text!=q){ans.ScrollToTop();qs.ScrollToTop();}
   hasAnswer=true;question.Text=q;answer.Text=shown;answer.Foreground=Brushes.White;

@@ -4,8 +4,10 @@ using System.Diagnostics;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Linq;
+#if !PORTABLE_DESKTOP
 using System.Speech.Synthesis;
 using System.Speech.AudioFormat;
+#endif
 using System.Runtime.InteropServices;
 namespace Interview {
 internal sealed class ZoomTail {
@@ -56,7 +58,7 @@ internal sealed class ZoomTail {
   return silence;
  }
 }
-internal class Session{
+internal partial class Session{
  internal bool English=false;
  internal string Prior="";
  internal Func<bool> AllQuestions=()=>false;
@@ -71,6 +73,7 @@ internal class Session{
  internal const string EnglishTestQuestion="What is the difference between an HDD and an SSD?";
  internal string DemoQuestion {get{return English?EnglishTestQuestion:TestQuestion;}}
  internal string DemoLanguage {get{return English?"en":"ru";}}
+#if !PORTABLE_DESKTOP
  internal static byte[] Voice(string question){
   return VoiceAsync(question,CancellationToken.None).GetAwaiter().GetResult();
  }
@@ -113,6 +116,7 @@ internal class Session{
    return buffer.ToArray();
   }
  }
+#endif
  void TestSource(Realtime api,byte[] voice,CancellationToken ct){
 
   for(int i=0;i<voice.Length+72000;i+=1920){
@@ -125,6 +129,7 @@ internal class Session{
   }
   if(!ct.WaitHandle.WaitOne(18000))throw new Failure("Тест не получил ответ. Проверьте подключение и доступ к модели.");
  }
+#if !PORTABLE_DESKTOP
  internal static void CheckRoots(int[] pids,int[] current){
   if(current.Length==0)throw new Failure("Zoom закрыт. Откройте встречу и запустите прослушивание снова.");
   if(!current.SequenceEqual(pids))throw new IOException("Состав процессов Zoom изменился.");
@@ -198,6 +203,7 @@ internal class Session{
    },stop).ConfigureAwait(false);
   }
  }
+#endif
  // Keep the cancellation/abort boundary identical for Windows and the
  // offline transport that holds a microphone upload in progress.
  internal async Task Serve(Realtime api,bool test,Func<CancellationToken,Task> connect,

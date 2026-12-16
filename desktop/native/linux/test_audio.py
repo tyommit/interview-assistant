@@ -1,11 +1,12 @@
 """Offline unit tests. No PipeWire daemon or sound device needed."""
 import importlib.util
+from contextlib import nullcontext
 import io
 import json
 from pathlib import Path
 import struct
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 import wave
 
 spec = importlib.util.spec_from_file_location("audio", Path(__file__).with_name("ia-audio.py"))
@@ -75,9 +76,11 @@ class TestAudio(unittest.TestCase):
         verify(graph)
         new_source = zoom()
         new_source["info"]["props"]["object.serial"] = 999
+        moved = node(20, "Stream/Input/Audio", **{"node.name": "ia-test", "node.autoconnect": True})
         other_link = {"id": 40, "type": link["type"],
                       "info": {**link["info"], "output-node-id": 42}}
-        for wrong in (graph + [other_link], graph[1:], [new_source, *graph[1:]], graph[:-1]):
+        for wrong in (graph + [other_link], graph[1:], [new_source, *graph[1:]], graph[:-1],
+                      [zoom(binary="browser"), recorder, link], [zoom(), moved, link]):
             with self.assertRaises(SystemExit):
                 verify(wrong)
 
@@ -99,18 +102,36 @@ class TestAudio(unittest.TestCase):
                 "node.id": owner, "port.direction": direction, "port.name": str(n)}}}
         graph = [zoom(), recorder, port(5, 1, "out"), port(11, 10, "out"),
                  port(12, 10, "out"), port(21, 20, "in")]
+        proc = Mock()
+        proc.poll.return_value = None
         with patch.object(audio, "snapshot", return_value=graph), patch.object(audio, "run") as run:
-            self.assertEqual(audio.connect(zoom(), "ia-test", "zoom", self),
+            self.assertEqual(audio.connect(zoom(), "ia-test", "zoom", proc),
                              (recorder, {(11, 21), (12, 21)}))
             self.assertEqual([call.args[0] for call in run.call_args_list],
                              [["pw-link", "11", "ia-test:21"], ["pw-link", "12", "ia-test:21"]])
             with self.assertRaises(SystemExit):
                 recorder["info"]["props"]["node.autoconnect"] = True
-                audio.connect(zoom(), "ia-test", "zoom", self)
+                audio.connect(zoom(), "ia-test", "zoom", proc)
             self.assertEqual(run.call_count, 2)
 
-    def poll(self):
-        return None
+    def test_relay_issues_one_ready_after_verification_before_pcm(self):
+        recorder = node(20, "Stream/Input/Audio", **{"node.name": "ia-test"})
+        link = {"id": 30, "type": "PipeWire:Interface:Link",
+                "info": {"input-node-id": 20, "input-port-id": 21, "output-node-id": 10,
+                         "output-port-id": 11, "state": "active"}}
+        graph = json.dumps([zoom(), recorder, link]).encode()
+        watcher, proc, poll = Mock(), Mock(), Mock()
+        watcher.stdout.fileno.return_value = 8
+        proc.stdout.fileno.return_value = 9
+        events = []
+        poll.poll.side_effect = [[(8, 1)], [(8, 1)], [(9, 1)], [(1, 8)]]
+        with patch.object(audio, "child", return_value=nullcontext(watcher)), \
+                patch.object(audio, "select", Mock(poll=lambda: poll, POLLIN=1)), \
+                patch.object(audio.os, "read", side_effect=[graph, graph, b"\x01\x00"]), \
+                patch.object(audio.os, "write", side_effect=lambda fd, data: events.append((fd, data))), \
+                patch.object(audio, "write", side_effect=lambda data: events.append((1, data))):
+            audio.relay(proc, zoom(), recorder, {(11, 21)}, "zoom")
+            self.assertEqual(events, [(2, b"IA_READY\n"), (1, b"\x01\x00")])
 
     def test_resample_stdout_wav_in_memory(self):
         raw = audio.pcm(wav_bytes())

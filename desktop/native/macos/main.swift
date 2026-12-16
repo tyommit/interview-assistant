@@ -47,6 +47,10 @@ func pipeClosed(_ fd: Int32) -> Bool {
         descriptor.revents & Int16(POLLERR | POLLHUP | POLLNVAL) != 0
 }
 
+func reportReady() {
+    guard fputs("IA_READY\n", stderr) >= 0, fflush(stderr) == 0 else { _exit(Failure.other.rawValue) }
+}
+
 // Use a synchronous write on the sample queue. Never queue an unbounded
 // history in the helper. Do not include errors, buffers or device IDs in logs.
 func sendPCM(_ data: Data) {
@@ -84,15 +88,19 @@ case .zoom:
     let zoom = ZoomCapture()
     source = zoom
     Task {
-        do { try await zoom.start() }
-        catch { _exit(exitCode(error)) }
+        do {
+            try await zoom.start()
+            reportReady()
+        } catch { _exit(exitCode(error)) }
     }
 case .mic:
     let mic = Microphone()
     source = mic
     Task {
-        do { try await mic.start() }
-        catch { _exit(exitCode(error)) }
+        do {
+            try await mic.start()
+            reportReady()
+        } catch { _exit(exitCode(error)) }
     }
 case .test(let language):
     let speech = TestSpeech()
