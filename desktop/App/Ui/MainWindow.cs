@@ -11,7 +11,7 @@ namespace Interview;
 internal sealed partial class MainWindow : Window
 {
     readonly DesktopController controller;
-    enum PauseKey { Up, Down, LostFocus, ConfirmOnRelease }
+    enum PauseKey { Up, Down, LostFocus }
     PauseKey f2;
     bool closing, keyHidden, f3Down, repeating, showingAnswer;
 
@@ -70,7 +70,11 @@ internal sealed partial class MainWindow : Window
         AddHandler(KeyUpEvent, OnShortcutUp, RoutingStrategies.Tunnel);
         Deactivated += (_, _) =>
         {
-            if (f2 != PauseKey.Up) f2 = PauseKey.LostFocus;
+            if (f2 != PauseKey.Up)
+            {
+                f2 = PauseKey.LostFocus;
+                ShowStatus(controller.Snapshot);
+            }
             CancelHold();
         };
         Closing += OnClosingRequested;
@@ -134,7 +138,7 @@ internal sealed partial class MainWindow : Window
         if (e.KeyModifiers != KeyModifiers.None || e.Key is Key.LeftShift or Key.RightShift
             or Key.LeftCtrl or Key.RightCtrl or Key.LeftAlt or Key.RightAlt or Key.LWin or Key.RWin)
         {
-            if (e.Key == Key.F2 || f2 == PauseKey.ConfirmOnRelease) f2 = PauseKey.Down;
+            if (e.Key == Key.F2) f2 = PauseKey.Down;
             CancelHold();
             return;
         }
@@ -148,14 +152,11 @@ internal sealed partial class MainWindow : Window
                 break;
             case Key.F2:
                 e.Handled = true;
-                // Avalonia may not deliver KeyUp outside this window. After losing
-                // focus mid-press, require one local tap to resume. Repeats cancel it.
+                // One auto-repeat after regaining focus looks like a new press.
+                // Never resume until a local key-up and then a fresh key-down.
                 if (f2 == PauseKey.LostFocus && controller.Snapshot.State == RunState.Paused)
-                {
-                    f2 = PauseKey.ConfirmOnRelease;
                     return;
-                }
-                bool alreadyDown = f2 is PauseKey.Down or PauseKey.ConfirmOnRelease;
+                bool alreadyDown = f2 == PauseKey.Down;
                 f2 = PauseKey.Down;
                 if (alreadyDown) return;
                 TogglePause();
@@ -179,9 +180,8 @@ internal sealed partial class MainWindow : Window
     {
         if (e.Key == Key.F2)
         {
-            bool resume = f2 == PauseKey.ConfirmOnRelease && e.KeyModifiers == KeyModifiers.None;
             f2 = PauseKey.Up;
-            if (resume && controller.Snapshot.State == RunState.Paused) TogglePause();
+            ShowStatus(controller.Snapshot);
             return;
         }
         if (e.Key != Key.F3) return;

@@ -157,6 +157,9 @@ internal sealed partial class MainWindow
                   "macOS may request screen and system audio recording permission. Only Zoom audio is captured, without video."),
             RunState.Idle => L("Ключ хранится только в памяти. Клавиши Esc, F2 и F3 работают только в окне помощника.",
                                "Your key stays in memory only. Esc, F2 and F3 only work in this window."),
+            RunState.Paused when f2 == PauseKey.LostFocus =>
+                L("Пауза. Отпустите F2 в этом окне и нажмите снова или выберите «Продолжить».",
+                  "Paused. Release F2 in this window and press it again, or select Resume."),
             RunState.Paused when s.Test => L("«Продолжить» повторит синтетический вопрос без захвата звука Zoom.",
                                               "Resume replays the synthetic question without capturing Zoom audio."),
             RunState.Paused => L("Передача звука остановлена. Нажмите F2 в окне помощника, чтобы продолжить.",

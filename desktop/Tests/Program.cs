@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
+using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Interview;
@@ -79,13 +80,22 @@ static class Tests
         Pump(() => c.Snapshot.Answer == "Answer");
         s.Text("Topic", "Unfinished", false);
         Pump(() => c.Snapshot.Answer == "Unfinished");
-        Click(B("Pause"));
+        void F2(bool down) => w.RaiseEvent(new KeyEventArgs { Key = Key.F2,
+            RoutedEvent = down ? InputElement.KeyDownEvent : InputElement.KeyUpEvent });
+        F2(true);
         Pump(() => c.Snapshot.State == RunState.Paused);
+        typeof(WindowBase).GetMethod("HandleDeactivated", System.Reflection.BindingFlags.Instance |
+            System.Reflection.BindingFlags.NonPublic)!.Invoke(w, null);
+        w.Activate();
+        F2(true);
+        F2(false);
+        Check(c.Snapshot.State == RunState.Paused, "one repeat after focus loss cannot resume capture");
         s.Text("Late", "Ignored", true);
         Dispatcher.UIThread.RunJobs();
         Check(c.Snapshot.Answer == "Answer" && !c.Snapshot.Recording && !B("MicAuto").IsEnabled &&
               !B("Language").IsEnabled, "pause restores final and ignores stale events");
-        Click(B("Pause"));
+        F2(true);
+        F2(false);
         Pump(() => attempts.Count == 2 && c.Snapshot.Ready);
         Check(attempts.Last().Prior.Contains("Answer") && !attempts.Last().Prior.Contains("Unfinished"), "resume sends final history");
         Click(B("Start"));
