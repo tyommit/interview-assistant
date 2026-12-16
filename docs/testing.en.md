@@ -6,11 +6,11 @@
 
 With .NET 10 SDK installed, run `dotnet run --project desktop/Tests/DesktopTests.csproj`. Tests cover event parsing, split audio samples, language switching, consent, shortcuts after focus loss, pausing and history. The UI tests use a simulated session.
 
-[GitHub Actions](../.github/workflows/desktop.yml) creates two synthetic streams in a separate PipeWire instance on Linux. On macOS it checks application filtering and audio conversion with synthetic data. After packaging, the workflow extracts the archive and starts the window in both languages. It also reads test speech on Linux and verifies the bundle signature and helper self-test on macOS.
+[Desktop ports](../.github/workflows/desktop.yml) tests two synthetic streams in an isolated PipeWire instance on Linux and checks app filtering and audio conversion on Mac. On both Linux architectures and Intel Mac it extracts the archive and launches each language. On Linux it also reads synthesized speech. Intel Mac verifies both macOS builds’ architectures and signatures. [Apple Silicon startup](../.github/workflows/apple-silicon.yml) separately checks native ARM startup and runs the helper self-test.
 
 Device permissions, physical keyboards, the installed Zoom client and OpenAI behavior during a real call remain unverified. [Setup and limitations](desktop.en.md).
 
-## Offline checks for version 1.4.0
+## Windows offline checks
 
 On Windows x64 with .NET Framework 4.8, WPF and System.Speech, open PowerShell 7 at the repository root. Close any instances running from the working directory before rebuilding.
 
@@ -25,11 +25,11 @@ The first two commands build `InterviewAssistant.exe` and `InterviewAssistant.en
 
 The [offline script](../scripts/check-offline.ps1) compiles test programs in a temporary directory and runs them without an API key, audio capture or network access. The script stops if compilation or a check fails. It builds the offscreen WPF tests with each startup language as `View` and `EnglishView`. The tests inject a function that simulates key availability without accessing the key file.
 
-The 1.4.0 offline run reported 538 passing checks across six groups. In a separate local test, both Windows voices synthesized the sample question in memory without playback or network transmission.
+On December 17, 2026, a clean checkout of `10406ad` passed 581 Windows checks, 330 DesktopTests checks and 16 Linux tests. These suites overlap. The table breaks down the Windows results. Added cases cover expired and redelivered events and F3 context. In a separate local test, both Windows voices synthesized the sample question in memory without playback or network transmission.
 
 | Group | Turns | Session | View | EnglishView | Voice | Boundary |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Checks | 119 | 21 | 78 | 6 | 303 | 11 |
+| Checks | 119 | 21 | 78 | 6 | 346 | 11 |
 
 To check the translations, open each build in turn. You can verify the startup language, switch in both directions and inspect button labels and tips without connecting to Zoom or OpenAI. Close the app and reopen the same executable. The Russian build should start in Russian and the English build in English.
 
@@ -71,11 +71,16 @@ Reviewers evaluated the meaning of both the heading and the answer. For example,
 
 Timing started when the test client submitted the last block containing active speech. The first text was considered ready at the first event the window would display when replaying the stream. Each block contained 40 ms of audio. The median of the per-utterance average delivery intervals was about 49 ms. The test did not measure when pixels appeared on screen during a live call. Most answers missed the two-second target in this run.
 
+## Stability check on December 17, 2026
+
+The [regression tests](../outputs/InterviewAssistant/src/RepeatChecks.cs) use synthetic events and controlled clocks. In a scenario with a three-second delay before server confirmation, the same sound no longer triggers a second microphone upload. A separate simulated session returned 900 final answers to 900 questions. The harness processed an hour of synthetic audio in 29 seconds, so this does not establish stability during an hour-long call. No OpenAI requests were made.
+
 ## What can go wrong
 
-- **A repeat between parts of a new question.** If you repeat topic A with F3 during a pause between two parts of question B, the beginning of B may be lost. Repeat all of question B.
+- **A repeat between parts of a question.** Holding F3 from a previous topic now preserves the beginning of the new question until its original deadline. Switching to **All questions** drops the fragment. Repeat the entire question if the topics get mixed up.
+- **Auto mode and noise.** Background noise or closely spaced turns can make it hard to associate a late event with the right question. Choose Hold F3 for manual control of each repeat.
 - **A delayed speech start event.** When an earlier answer is visible and the server has yet to confirm a new turn, F3 can associate the repeat with the earlier topic. Name the subject explicitly.
 - **Formatting.** The first line may lose its indentation if an answer begins with code. Two answers with different introductions can look identical after display processing and still count as two answers.
 - **An older answer stays visible.** If a turn is unclear or skipped, the last answer may remain on screen. Check the status line.
 
-The first two scenarios were reproduced with specific event sequences in 1.3.5. Their frequency in calls is unknown. Offline tests cannot establish speech recognition quality, model availability, physical key handling or desktop Zoom audio capture on a particular computer.
+The frequency of these cases during calls is unknown. Offline tests cannot establish speech recognition quality, model availability, physical key handling or desktop Zoom audio capture on a particular computer.

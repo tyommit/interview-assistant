@@ -2,6 +2,13 @@
 
 # Changelog
 
+## Unreleased · tested December 17, 2026
+
+- In Auto mode, late speech confirmation after silence no longer opens a second repeat. The client rechecks whether a repeat is still current before requesting an answer.
+- Holding F3 from an earlier topic preserves an interrupted Zoom question for its continuation. Replay protection now remembers the last 2,048 audio IDs.
+- Linux discards audio available in the pipe before source confirmation. Linux and macOS show more accurate feedback on microphone startup timeout and test cancellation.
+- Packaging and [native Apple Silicon startup](../.github/workflows/apple-silicon.yml) run independently. [Test conditions](testing.en.md).
+
 ## 1.5.0 preview · Linux and macOS
 
 - [New x64 and ARM64 apps](desktop.en.md) share answer logic with Windows. Startup language follows your system or the `--ru` and `--en` flags.

@@ -2,7 +2,7 @@ name: Apple Silicon startup
 
 on:
   push:
-    branches: [main, codex/stability-audit]
+    branches: [main]
   pull_request:
   workflow_dispatch:
 

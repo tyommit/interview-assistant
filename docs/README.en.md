@@ -9,7 +9,8 @@
 **Practice technical interviews in Zoom with live prompts in English or Russian.**
 
 [![Windows CI](https://github.com/tyommit/interview-assistant/actions/workflows/windows.yml/badge.svg?branch=main)](https://github.com/tyommit/interview-assistant/actions/workflows/windows.yml)
-[![Linux + macOS CI](https://github.com/tyommit/interview-assistant/actions/workflows/desktop.yml/badge.svg?branch=main)](https://github.com/tyommit/interview-assistant/actions/workflows/desktop.yml)
+[![Linux + macOS builds](https://github.com/tyommit/interview-assistant/actions/workflows/desktop.yml/badge.svg?branch=main)](https://github.com/tyommit/interview-assistant/actions/workflows/desktop.yml)
+[![Apple Silicon startup](https://github.com/tyommit/interview-assistant/actions/workflows/apple-silicon.yml/badge.svg?branch=main)](https://github.com/tyommit/interview-assistant/actions/workflows/apple-silicon.yml)
 ![Windows x64](https://img.shields.io/badge/Windows-1.4.0-3578bd)
 ![Linux + macOS](https://img.shields.io/badge/Linux_%C2%B7_macOS-1.5.0_preview-55d6b6)
 

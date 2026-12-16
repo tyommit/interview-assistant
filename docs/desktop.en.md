@@ -22,7 +22,7 @@ The artifact name includes the platform, for example `InterviewAssistant-linux-x
 
 Each archive includes the .NET runtime and both languages. The app starts in Russian on Russian-language systems and English elsewhere. Use `--en` or `--ru` to override the default. You can also switch languages in the window before starting a session or after stopping it.
 
-Manual runs offer an optional `cross_build_arm64` switch. It builds another Apple Silicon archive on an Intel Mac under `InterviewAssistant-osx-arm64-cross` and verifies its architecture and signature. The separate `osx-arm64` job runs the app on Apple Silicon.
+For Apple Silicon, download `InterviewAssistant-osx-arm64-cross` from **Desktop ports**. An Intel Mac builds this archive and verifies the architecture and signature after extraction. The separate [Apple Silicon startup](https://github.com/tyommit/interview-assistant/actions/workflows/apple-silicon.yml) workflow builds on ARM, tests the audio helper and opens the app in both languages. A successful manual run saves `InterviewAssistant-osx-arm64`. Check that both runs refer to the same commit.
 
 ## Linux
 
