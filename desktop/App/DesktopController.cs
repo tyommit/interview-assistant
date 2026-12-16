@@ -26,6 +26,11 @@ internal sealed class DesktopController
     volatile bool all, more, held;
     VoiceMode voice;
     int retries;
+    // Avalonia KeyUp has no cross-platform hardware timestamp. Drop a short
+    // tail and reject the whole phrase if input dispatch stopped responding.
+    const int InputTolerance = 125;
+    int lastInput, lastSignal;
+    internal bool ZoomSilent { get; private set; }
 
     internal DesktopController(Action<Action> post, Func<Session,string,string,bool,CancellationToken,Task> run = null)
     {
@@ -76,6 +81,7 @@ internal sealed class DesktopController
     {
         if (!Snapshot.Ready || Snapshot.State != RunState.Running || Snapshot.Test ||
             listener == null || voice != VoiceMode.Key || held) return;
+        lastInput = Environment.TickCount;
         held = true;
         listener.Press(() => held);
     }
@@ -83,8 +89,30 @@ internal sealed class DesktopController
     internal void ReleaseRepeat()
     {
         if (!held) return;
-        listener?.KeyReleased(Environment.TickCount);
+        var now = Environment.TickCount;
+        if (!CheckInput(now)) return;
+        listener?.KeyReleased(unchecked(now - InputTolerance));
         held = false;
+    }
+
+    bool CheckInput(int now)
+    {
+        if (unchecked((uint)(now - lastInput)) <= InputTolerance) return true;
+        CancelRepeat();
+        Publish(Snapshot with { Recording = false, VoiceStatus = "",
+            Outcome = L("Запись отменена из-за задержки. Повторите с F3.",
+                        "Recording cancelled due to input delay. Repeat with F3.") });
+        return false;
+    }
+
+    internal void Pulse(int now)
+    {
+        if (Snapshot.State != RunState.Running) return;
+        if (held && CheckInput(now)) lastInput = now;
+        bool silent = Snapshot.Ready && unchecked((uint)(now - lastSignal)) >= 15000;
+        if (ZoomSilent == silent && (int)clock.Elapsed.TotalSeconds == (int)Snapshot.Elapsed.TotalSeconds) return;
+        ZoomSilent = silent;
+        Publish(Snapshot);
     }
 
     internal void CancelRepeat()
@@ -154,7 +182,11 @@ internal sealed class DesktopController
         session.State = value => UI(() =>
         {
             bool ready = !test && value == "Слушаю Zoom";
-            if (ready && !Snapshot.Ready) listener?.Select(voice);
+            if (ready && !Snapshot.Ready)
+            {
+                lastSignal = Environment.TickCount;
+                listener?.Select(voice);
+            }
             var info = value switch
             {
                 "Слышу речь" => L("Слышна речь. Сделайте паузу после вопроса.", "Speech detected. Pause after the question."),
@@ -164,7 +196,15 @@ internal sealed class DesktopController
             };
             Publish(Snapshot with { Status = Message(value), Ready = ready || Snapshot.Ready, Outcome = info });
         });
-        session.Level = peak => UI(() => Publish(Snapshot with { Level = Math.Min(1, Math.Sqrt(peak / 15000.0)) }));
+        session.Level = peak => UI(() =>
+        {
+            if (peak > 12)
+            {
+                lastSignal = Environment.TickCount;
+                ZoomSilent = false;
+            }
+            Publish(Snapshot with { Level = Math.Min(1, Math.Sqrt(peak / 15000.0)) });
+        });
         session.Outcome = msg => UI(() => Publish(Snapshot with { Outcome = Message(msg) }));
         session.Text = (question, body, final) => UI(() => Display(question, body, final));
         var token = lifetime.Token;
@@ -209,6 +249,7 @@ internal sealed class DesktopController
     void Disarm()
     {
         CancelRepeat();
+        ZoomSilent = false;
         listener?.Select(VoiceMode.Off);
         listener = null;
         Snapshot = Snapshot with { Ready = false, Recording = false, VoiceStatus = "", Level = 0, Question = lastQ, Answer = lastA };

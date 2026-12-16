@@ -107,6 +107,8 @@ internal sealed partial class MainWindow
         micState.Foreground = s.Recording ? Amber : Secondary;
         micState.Text = selected switch
         {
+            _ when !s.Test && controller.Voice != VoiceMode.Off && s.State is RunState.Pausing or RunState.Stopping =>
+                L("Отключаю микрофон…", "Stopping microphone…"),
             VoiceMode.Off => L("Микрофон выключен", "Microphone off"),
             VoiceMode.Key when f3Down && !repeating && s.Ready =>
                 L("Отпустите F3 в этом окне и нажмите снова", "Release F3 in this window, then press again"),
@@ -128,7 +130,9 @@ internal sealed partial class MainWindow
         meter.Width = MeterWidth * Math.Clamp(s.Level, 0, 1);
         source.Text = s.State switch
         {
-            RunState.Paused or RunState.Pausing or RunState.Stopping => L("Захват выключен", "Capture off"),
+            RunState.Running when controller.ZoomSilent => L("Нет звука Zoom", "No Zoom audio"),
+            RunState.Pausing or RunState.Stopping => L("Отключаю захват", "Stopping capture"),
+            RunState.Paused => L("Захват выключен", "Capture off"),
             _ when s.Test && s.State != RunState.Idle => L("Синтез речи  ·  без Zoom", "Synthetic speech  ·  No Zoom"),
             RunState.Idle when s.Test && s.Answers > 0 => L("Звук Zoom не передавался", "No Zoom audio sent"),
             RunState.Idle when s.Answers > 0 => L("Ответов за сеанс — ", "Session answers: ") + s.Answers,

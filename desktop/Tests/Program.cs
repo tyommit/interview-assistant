@@ -64,6 +64,16 @@ static class Tests
         Pump(() => c.Snapshot.Ready);
         Check(!B("Language").IsEnabled && c.Voice == VoiceMode.Key && attempts.Count == 1, "locked language and explicit repeat");
         var s = attempts.First();
+        c.PressRepeat();
+        var time = Environment.TickCount;
+        c.Pulse(unchecked(time + 320));
+        c.ReleaseRepeat();
+        Check(!c.Snapshot.Recording && c.Snapshot.Outcome.Contains("F3"), "delayed key release cancels instead of submitting");
+        c.Pulse(unchecked(time + 16000));
+        Check(c.ZoomSilent, "show missing audio after prolonged silence");
+        s.Level(600);
+        Pump(() => c.Snapshot.Level > 0);
+        Check(!c.ZoomSilent, "signal clears silence warning");
         Check(s.English == !english && s.AllQuestions() && s.Expanded(), "language and response options reach transport");
         s.Text("Topic", "Answer", true);
         Pump(() => c.Snapshot.Answer == "Answer");
@@ -91,11 +101,20 @@ static class Tests
     }
 
     [STAThread]
-    public static void Main()
+    public static int Main()
     {
-        CoreTests.Run();
-        AppBuilder.Configure<DesktopApp>().WithInterFont().UseHeadless(new AvaloniaHeadlessPlatformOptions()).SetupWithoutStarting();
-        CheckWindow(false);
-        CheckWindow(true);
+        try
+        {
+            CoreTests.Run();
+            AppBuilder.Configure<DesktopApp>().WithInterFont().UseHeadless(new AvaloniaHeadlessPlatformOptions()).SetupWithoutStarting();
+            CheckWindow(false);
+            CheckWindow(true);
+            return 0;
+        }
+        catch (Exception error)
+        {
+            Console.Error.WriteLine(error);
+            return 1;
+        }
     }
 }

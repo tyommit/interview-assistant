@@ -11,7 +11,9 @@ namespace Interview;
 internal sealed partial class MainWindow : Window
 {
     readonly DesktopController controller;
-    bool closing, keyHidden, f2Down, f3Down, repeating, showingAnswer;
+    enum PauseKey { Up, Down, LostFocus, ConfirmOnRelease }
+    PauseKey f2;
+    bool closing, keyHidden, f3Down, repeating, showingAnswer;
 
     internal MainWindow(bool english, DesktopController controller)
     {
@@ -66,10 +68,18 @@ internal sealed partial class MainWindow : Window
 
         AddHandler(KeyDownEvent, OnShortcutDown, RoutingStrategies.Tunnel);
         AddHandler(KeyUpEvent, OnShortcutUp, RoutingStrategies.Tunnel);
-        Deactivated += (_, _) => CancelHold();
+        Deactivated += (_, _) =>
+        {
+            if (f2 != PauseKey.Up) f2 = PauseKey.LostFocus;
+            CancelHold();
+        };
         Closing += OnClosingRequested;
+        var pulse = new DispatcherTimer(DispatcherPriority.Background) { Interval = TimeSpan.FromMilliseconds(32) };
+        pulse.Tick += (_, _) => controller.Pulse(Environment.TickCount);
+        Opened += (_, _) => pulse.Start();
         Closed += (_, _) =>
         {
+            pulse.Stop();
             controller.Changed -= RenderSnapshot;
             apiKey.Text = null;
         };
@@ -124,6 +134,7 @@ internal sealed partial class MainWindow : Window
         if (e.KeyModifiers != KeyModifiers.None || e.Key is Key.LeftShift or Key.RightShift
             or Key.LeftCtrl or Key.RightCtrl or Key.LeftAlt or Key.RightAlt or Key.LWin or Key.RWin)
         {
+            if (e.Key == Key.F2 || f2 == PauseKey.ConfirmOnRelease) f2 = PauseKey.Down;
             CancelHold();
             return;
         }
@@ -137,8 +148,16 @@ internal sealed partial class MainWindow : Window
                 break;
             case Key.F2:
                 e.Handled = true;
-                if (f2Down) return;
-                f2Down = true;
+                // Avalonia may not deliver KeyUp outside this window. After losing
+                // focus mid-press, require one local tap to resume. Repeats cancel it.
+                if (f2 == PauseKey.LostFocus && controller.Snapshot.State == RunState.Paused)
+                {
+                    f2 = PauseKey.ConfirmOnRelease;
+                    return;
+                }
+                bool alreadyDown = f2 is PauseKey.Down or PauseKey.ConfirmOnRelease;
+                f2 = PauseKey.Down;
+                if (alreadyDown) return;
                 TogglePause();
                 break;
             case Key.F3:
@@ -158,7 +177,13 @@ internal sealed partial class MainWindow : Window
 
     void OnShortcutUp(object? sender, KeyEventArgs e)
     {
-        if (e.Key == Key.F2) f2Down = false;
+        if (e.Key == Key.F2)
+        {
+            bool resume = f2 == PauseKey.ConfirmOnRelease && e.KeyModifiers == KeyModifiers.None;
+            f2 = PauseKey.Up;
+            if (resume && controller.Snapshot.State == RunState.Paused) TogglePause();
+            return;
+        }
         if (e.Key != Key.F3) return;
         f3Down = false;
         if (!repeating)

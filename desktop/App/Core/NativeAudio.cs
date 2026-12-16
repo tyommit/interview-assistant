@@ -33,6 +33,12 @@ internal sealed class NativeAudio : IDisposable
             UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true,
             RedirectStandardInput = true, CreateNoWindow = true
         };
+        // An unrelated credential in the desktop session must not reach a helper.
+        args.Environment.Clear();
+        foreach (var name in new[] { "HOME", "TMPDIR", "LANG", "LC_ALL", "LC_CTYPE", "USER",
+            "XDG_RUNTIME_DIR", "XDG_CONFIG_HOME", "PIPEWIRE_RUNTIME_DIR", "PIPEWIRE_REMOTE" })
+            if (Environment.GetEnvironmentVariable(name) is { } value) args.Environment[name] = value;
+        args.Environment["PATH"] = "/usr/bin:/bin";
         if (linux)
         {
             args.ArgumentList.Add("-I");

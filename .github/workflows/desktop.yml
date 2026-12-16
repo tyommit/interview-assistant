@@ -18,8 +18,8 @@ jobs:
         include:
           - { runner: ubuntu-24.04, rid: linux-x64 }
           - { runner: ubuntu-24.04-arm, rid: linux-arm64 }
-          - { runner: macos-15, rid: osx-arm64, swift: arm64 }
-          - { runner: macos-15-intel, rid: osx-x64, swift: x86_64 }
+          - { runner: macos-26, rid: osx-arm64, swift: arm64 }
+          - { runner: macos-26-intel, rid: osx-x64, swift: x86_64 }
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 20
     steps:
@@ -31,7 +31,8 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends pipewire-bin pipewire libspa-0.2-modules espeak-ng
+          sudo apt-get install -y --no-install-recommends pipewire-bin pipewire libspa-0.2-modules espeak-ng \
+            xvfb xauth libx11-6 libxext6 libxrandr2 libxi6 libxcursor1 libice6 libsm6 libfontconfig1 libfreetype6
           python3 -I -B desktop/native/linux/test_audio.py
           python3 -I -B desktop/native/linux/smoke_pipewire.py
 
@@ -71,6 +72,8 @@ jobs:
             tar -C "$unpack" -xzf "$dist/$archive"
             test -x "$unpack/InterviewAssistant/InterviewAssistant"
             test -f "$unpack/InterviewAssistant/ia-audio.py"
+            timeout 45s xvfb-run -a "$unpack/InterviewAssistant/InterviewAssistant" --en --smoke-test
+            timeout 45s xvfb-run -a "$unpack/InterviewAssistant/InterviewAssistant" --ru --smoke-test
           else
             archive="$stem.zip"
             app="$RUNNER_TEMP/Interview Assistant.app"
@@ -79,6 +82,8 @@ jobs:
             ditto -x -k "$dist/$archive" "$unpack"
             codesign --verify --deep --strict "$unpack/Interview Assistant.app"
             "$unpack/Interview Assistant.app/Contents/MacOS/ia-audio" self-test
+            "$unpack/Interview Assistant.app/Contents/MacOS/InterviewAssistant" --en --smoke-test
+            "$unpack/Interview Assistant.app/Contents/MacOS/InterviewAssistant" --ru --smoke-test
           fi
           cd "$dist"
           shasum -a 256 "$archive" > "$archive.sha256"
